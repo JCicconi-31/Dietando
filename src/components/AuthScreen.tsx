@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { Lock, Mail, User, Sparkles, AlertCircle, ArrowRight, ShieldCheck, Sun, Moon, Smartphone } from "lucide-react";
+import { AlertCircle, Sun, Moon, Download, Eye, EyeOff } from "lucide-react";
 import { loginUser, registerUser, AuthUser } from "@/lib/client-auth";
+import { LogoMark } from "@/components/ui/Logo";
+import { btn, field } from "@/components/ui/Sheet";
 
 interface AuthScreenProps {
   onAuthenticated: (user: AuthUser) => void;
@@ -24,272 +26,237 @@ export function AuthScreen({
   const [registerName, setRegisterName] = useState("");
   const [registerEmail, setRegisterEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setIsLoading(true);
-
     try {
-      const res = await loginUser(emailOrName, password);
-      if (res.success && res.user) {
-        onAuthenticated(res.user);
-      } else {
-        setError(res.error || "Errore durante l'accesso.");
-      }
+      const res =
+        mode === "login"
+          ? await loginUser(emailOrName, password)
+          : await registerUser(registerName, registerEmail, password);
+      if (res.success && res.user) onAuthenticated(res.user);
+      else setError(res.error || (mode === "login" ? "Accesso non riuscito." : "Registrazione non riuscita."));
     } catch {
-      setError("Si è verificato un errore imprevisto.");
+      setError("Qualcosa non ha funzionato. Riprova tra poco.");
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const switchMode = (next: "login" | "register") => {
+    setMode(next);
     setError(null);
-    setIsLoading(true);
-
-    try {
-      const res = await registerUser(registerName, registerEmail, password);
-      if (res.success && res.user) {
-        onAuthenticated(res.user);
-      } else {
-        setError(res.error || "Errore durante la registrazione.");
-      }
-    } catch {
-      setError("Si è verificato un errore imprevisto.");
-    } finally {
-      setIsLoading(false);
-    }
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-stone-50 dark:bg-[#121215] text-stone-900 dark:text-stone-100 p-4 sm:p-6 transition-colors">
-      {/* Top Bar con Logo e Theme Toggle */}
-      <div className="max-w-md w-full mx-auto flex items-center justify-between pt-2">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#ea580c] to-[#F7931E] flex items-center justify-center shadow-md shadow-orange-500/20 text-white font-black text-lg">
-            OD
+    <div className="min-h-dvh md:grid md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+      {/* Pannello del marchio */}
+      <section className="relative overflow-hidden bg-hero text-on-leaf px-6 pt-[max(env(safe-area-inset-top),1.25rem)] pb-10 md:p-12 lg:p-16 flex flex-col">
+        <div className="relative z-10 flex items-center gap-2.5">
+          <LogoMark size={34} leaf="#8fd1ae" />
+          <span className="font-display font-bold text-[18px] flex-1">Organizzatore Dieta</span>
+          <div className="md:hidden flex items-center">
+            {onOpenInstall && !isStandalone && (
+              <button
+                type="button"
+                onClick={onOpenInstall}
+                aria-label="Installa l'app"
+                className="w-10 h-10 rounded-full flex items-center justify-center text-on-leaf/80 active:bg-white/10 cursor-pointer"
+              >
+                <Download size={19} />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={isDark ? "Passa al tema chiaro" : "Passa al tema scuro"}
+              className="w-10 h-10 rounded-full flex items-center justify-center text-on-leaf/80 active:bg-white/10 cursor-pointer"
+            >
+              {isDark ? <Sun size={19} /> : <Moon size={19} />}
+            </button>
           </div>
-          <span className="font-bold text-sm tracking-tight text-stone-900 dark:text-stone-100">
-            Organizzatore Dieta
-          </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="relative z-10 mt-8 md:mt-auto md:mb-auto max-w-[21ch] md:max-w-xl">
+          <h1 className="font-display font-bold text-[38px] leading-[0.98] md:text-[64px] lg:text-[76px] text-balance">
+            Il piano del nutrizionista, pasto per pasto.
+          </h1>
+          <ul className="mt-6 md:mt-10 space-y-2 text-[15.5px] md:text-[17px] text-on-leaf/80 hidden sm:block">
+            <li>Sai sempre cosa mangiare adesso.</li>
+            <li>La spesa si calcola dalle alternative che scegli.</li>
+            <li>Le regole della settimana restano sotto controllo.</li>
+          </ul>
+        </div>
+
+        {/* Arancia decorativa che sporge dal bordo */}
+        <svg
+          aria-hidden
+          viewBox="0 0 200 200"
+          className="absolute -right-14 -bottom-24 md:-right-24 md:-bottom-24 w-44 md:w-[420px] pointer-events-none"
+        >
+          <circle cx="100" cy="100" r="96" fill="var(--citrus)" />
+          <g stroke="#ffffff" strokeOpacity="0.35" strokeWidth="2.5">
+            {Array.from({ length: 10 }).map((_, i) => {
+              const a = (i / 10) * Math.PI * 2;
+              return (
+                <line key={i} x1="100" y1="100" x2={100 + Math.cos(a) * 78} y2={100 + Math.sin(a) * 78} />
+              );
+            })}
+          </g>
+          <circle cx="100" cy="100" r="80" fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="3" />
+          <circle cx="100" cy="100" r="9" fill="#ffffff" fillOpacity="0.55" />
+        </svg>
+      </section>
+
+      {/* Modulo */}
+      <section className="relative flex flex-col px-5 md:px-12 lg:px-16 pt-2 md:pt-6 pb-[max(env(safe-area-inset-bottom),1.5rem)]">
+        <div className="hidden md:flex items-center justify-end gap-1">
           {onOpenInstall && !isStandalone && (
-            <button
-              onClick={onOpenInstall}
-              type="button"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-orange-50 dark:bg-orange-950/40 text-[#ea580c] dark:text-orange-400 border border-orange-200 dark:border-orange-900/60 hover:bg-orange-100 transition-colors cursor-pointer"
-            >
-              <Smartphone size={14} />
-              <span>Scarica App</span>
+            <button type="button" onClick={onOpenInstall} className={btn.ghost}>
+              <Download size={17} /> Installa l&apos;app
             </button>
           )}
-
           <button
+            type="button"
             onClick={onToggleTheme}
-            title={isDark ? "Tema chiaro" : "Tema scuro"}
-            className="p-2 rounded-xl text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors"
+            aria-label={isDark ? "Passa al tema chiaro" : "Passa al tema scuro"}
+            className="w-10 h-10 rounded-full flex items-center justify-center text-ink-2 hover:bg-sunken cursor-pointer"
           >
-            {isDark ? <Sun size={19} className="text-amber-400" /> : <Moon size={19} />}
+            {isDark ? <Sun size={19} /> : <Moon size={19} />}
           </button>
         </div>
-      </div>
 
-      {/* Main Card */}
-      <div className="max-w-md w-full mx-auto my-auto py-8">
-        <div className="bg-white dark:bg-[#1a1a1f] rounded-3xl p-6 sm:p-8 border border-stone-200 dark:border-stone-800 shadow-xl shadow-stone-200/50 dark:shadow-none space-y-6">
-          <div className="text-center space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-100/70 dark:bg-orange-950/50 text-[#ea580c] dark:text-orange-400 text-xs font-bold tracking-wide uppercase">
-              <ShieldCheck size={14} /> Accesso Riservato
-            </div>
-            <h2 className="text-2xl font-black tracking-tight text-stone-900 dark:text-stone-100">
-              {mode === "login" ? "Accedi al tuo Piano" : "Crea il tuo Account"}
-            </h2>
-            <p className="text-xs text-stone-500 dark:text-stone-400 max-w-xs mx-auto">
-              I tuoi pasti, le tue preferenze e la tua lista della spesa sono rigorosamente privati e visibili solo a te.
-            </p>
-          </div>
+        <div className="w-full max-w-[400px] mx-auto my-auto py-8">
+          <h2 className="font-display font-bold text-[30px] md:text-[34px] leading-tight">
+            {mode === "login" ? "Accedi al tuo piano" : "Crea il tuo account"}
+          </h2>
+          <p className="text-[15px] text-ink-2 mt-1">
+            {mode === "login"
+              ? "Accedi per ritrovare piano, scelte e lista della spesa."
+              : "Serve solo per tenere il piano sincronizzato tra telefono e computer."}
+          </p>
 
-          {/* Tab Switcher */}
-          <div className="flex bg-stone-100 dark:bg-[#25252b] p-1 rounded-2xl gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("login");
-                setError(null);
-              }}
-              className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
-                mode === "login"
-                  ? "bg-white dark:bg-[#32323a] text-stone-900 dark:text-stone-100 shadow-sm"
-                  : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
-              }`}
-            >
-              Accedi
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("register");
-                setError(null);
-              }}
-              className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
-                mode === "register"
-                  ? "bg-white dark:bg-[#32323a] text-stone-900 dark:text-stone-100 shadow-sm"
-                  : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
-              }`}
-            >
-              Registrati
-            </button>
-          </div>
-
-          {/* Alert Errore */}
-          {error && (
-            <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 flex items-start gap-2.5 text-xs text-rose-700 dark:text-rose-300 animate-fade-in">
-              <AlertCircle size={16} className="shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {/* Form Login */}
-          {mode === "login" ? (
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-stone-700 dark:text-stone-300">
-                  Email o Nome Utente
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-400">
-                    <User size={16} />
-                  </div>
-                  <input
-                    type="text"
-                    required
-                    value={emailOrName}
-                    onChange={(e) => setEmailOrName(e.target.value)}
-                    placeholder="Es. jacopo@email.com o Jacopo"
-                    className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-[#202026] text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#F7931E]"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-stone-700 dark:text-stone-300">
-                  Password
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-400">
-                    <Lock size={16} />
-                  </div>
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Inserisci la tua password"
-                    className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-[#202026] text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#F7931E]"
-                  />
-                </div>
-              </div>
-
+          {/* Selettore accedi / registrati */}
+          <div role="tablist" className="relative grid grid-cols-2 p-1 mt-6 rounded-full bg-sunken">
+            <span
+              aria-hidden
+              className="absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-surface shadow-sm transition-transform duration-[380ms] ease-[var(--ease-out-soft)]"
+              style={{ transform: mode === "login" ? "translateX(0)" : "translateX(100%)" }}
+            />
+            {(["login", "register"] as const).map((m) => (
               <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#F7931E] hover:bg-[#ea580c] text-white flex items-center justify-center gap-2 transition-all shadow-md shadow-orange-500/20 disabled:opacity-50"
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={mode === m}
+                onClick={() => switchMode(m)}
+                className={`relative z-10 h-10 rounded-full text-[14.5px] font-semibold transition-colors cursor-pointer ${
+                  mode === m ? "text-ink" : "text-ink-2"
+                }`}
               >
-                <span>{isLoading ? "Accesso in corso..." : "Accedi al tuo Spazio"}</span>
-                <ArrowRight size={16} />
+                {m === "login" ? "Accedi" : "Registrati"}
               </button>
-            </form>
-          ) : (
-            /* Form Registrazione */
-            <form onSubmit={handleRegister} className="space-y-4">
+            ))}
+          </div>
+
+          <form onSubmit={submit} className="mt-6 space-y-4">
+            {error && (
+              <div role="alert" className="flex items-start gap-2.5 rounded-2xl bg-tomato-soft px-3.5 py-3 text-[14px] text-tomato animate-fade-in">
+                <AlertCircle size={17} className="shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {mode === "login" ? (
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-stone-700 dark:text-stone-300">
-                  Il tuo Nome
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-400">
-                    <User size={16} />
-                  </div>
+                <label htmlFor="auth-id" className="text-[14px] font-semibold">Email o nome utente</label>
+                <input
+                  id="auth-id"
+                  type="text"
+                  required
+                  autoComplete="username"
+                  value={emailOrName}
+                  onChange={(e) => setEmailOrName(e.target.value)}
+                  className={field + " h-12"}
+                />
+              </div>
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <label htmlFor="auth-name" className="text-[14px] font-semibold">Nome</label>
                   <input
+                    id="auth-name"
                     type="text"
                     required
+                    autoComplete="given-name"
                     value={registerName}
                     onChange={(e) => setRegisterName(e.target.value)}
-                    placeholder="Es. Jacopo"
-                    className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-[#202026] text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#F7931E]"
+                    className={field + " h-12"}
                   />
                 </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-stone-700 dark:text-stone-300">
-                  Email
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-400">
-                    <Mail size={16} />
-                  </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="auth-email" className="text-[14px] font-semibold">Email</label>
                   <input
+                    id="auth-email"
                     type="email"
                     required
+                    autoComplete="email"
                     value={registerEmail}
                     onChange={(e) => setRegisterEmail(e.target.value)}
-                    placeholder="Es. jacopo@email.com"
-                    className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-[#202026] text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#F7931E]"
+                    className={field + " h-12"}
                   />
                 </div>
+              </>
+            )}
+
+            <div className="space-y-1.5">
+              <label htmlFor="auth-password" className="text-[14px] font-semibold flex justify-between">
+                <span>Password</span>
+                {mode === "register" && <span className="font-normal text-ink-3">almeno 8 caratteri</span>}
+              </label>
+              <div className="relative">
+                <input
+                  id="auth-password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={mode === "register" ? 8 : undefined}
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={field + " h-12 pr-12"}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Nascondi password" : "Mostra password"}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-ink-3 hover:text-ink cursor-pointer"
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
+            </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-stone-700 dark:text-stone-300">
-                  Password
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-400">
-                    <Lock size={16} />
-                  </div>
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Almeno 8 caratteri"
-                    className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-[#202026] text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#F7931E]"
-                  />
-                </div>
-              </div>
+            <button type="submit" disabled={isLoading} className={btn.primary + " w-full h-12 text-[16px] mt-2"}>
+              {isLoading
+                ? mode === "login"
+                  ? "Accesso in corso…"
+                  : "Creazione account…"
+                : mode === "login"
+                ? "Accedi"
+                : "Crea account"}
+            </button>
+          </form>
 
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#F7931E] hover:bg-[#ea580c] text-white flex items-center justify-center gap-2 transition-all shadow-md shadow-orange-500/20 disabled:opacity-50"
-              >
-                <span>{isLoading ? "Creazione account..." : "Crea Account Personale"}</span>
-                <Sparkles size={16} />
-              </button>
-            </form>
-          )}
-
-          {/* Privacy Note */}
-          <div className="pt-2 border-t border-stone-100 dark:border-stone-850 text-center">
-            <p className="text-[11px] text-stone-400 dark:text-stone-500 leading-tight">
-              Tutti i dati sanitari e i piani spesa rimangono esclusivamente sul tuo dispositivo. Nessun tracciamento o condivisione esterna.
-            </p>
-          </div>
+          <p className="mt-6 text-[13px] text-ink-3 leading-relaxed">
+            Piano e scelte sono visibili solo a te. Nessun tracciamento, nessuna pubblicità.
+          </p>
         </div>
-      </div>
-
-      {/* Footer minimal */}
-      <div className="text-center text-xs text-stone-400 py-3">
-        Organizzatore Dieta &bull; Privacy e Salute Garantite
-      </div>
+      </section>
     </div>
   );
 }

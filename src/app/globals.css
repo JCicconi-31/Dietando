@@ -2,6 +2,98 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Palette "arancia e foglia"
+ * - foglia: colore delle azioni, della navigazione e delle superfici forti
+ * - arancia: solo per cio che accade adesso (prossimo pasto, quantita, contatori)
+ * Le utility leggono le variabili, quindi il tema scuro cambia solo i valori qui sotto.
+ */
+:root {
+  --paper: #f2f4ee;
+  --surface: #ffffff;
+  --sunken: #e9ede5;
+  --line: #dbe1d5;
+  --line-strong: #c4ccbf;
+  --ink: #15201a;
+  --ink-2: #56645c;
+  --ink-3: #7c8982;
+
+  --leaf: #1f4a37;
+  --leaf-hover: #173a2b;
+  --on-leaf: #ffffff;
+  --leaf-ink: #1f5a40;
+  --leaf-soft: #e1ede5;
+  --hero: #1f4a37;
+
+  --citrus: #f7931e;
+  --on-citrus: #2a1702;
+  --citrus-ink: #a34a06;
+  --citrus-soft: #fdebd3;
+
+  --tomato: #b42318;
+  --tomato-soft: #fbe4e1;
+
+  --shadow-float: 0 1px 0 rgba(21, 32, 26, 0.04), 0 12px 32px -12px rgba(21, 52, 38, 0.28);
+}
+
+.dark {
+  --paper: #0d1411;
+  --surface: #151e19;
+  --sunken: #1b2620;
+  --line: #25322b;
+  --line-strong: #34443b;
+  --ink: #e8efe9;
+  --ink-2: #a2b0a8;
+  --ink-3: #7b8a82;
+
+  --leaf: #2f6e52;
+  --leaf-hover: #377d5e;
+  --on-leaf: #f2f8f4;
+  --leaf-ink: #8fd1ae;
+  --leaf-soft: #183126;
+  --hero: #1c3f30;
+
+  --citrus: #f7931e;
+  --on-citrus: #2a1702;
+  --citrus-ink: #ffb866;
+  --citrus-soft: #3a2410;
+
+  --tomato: #f59384;
+  --tomato-soft: #3a1714;
+
+  --shadow-float: 0 1px 0 rgba(0, 0, 0, 0.3), 0 16px 40px -14px rgba(0, 0, 0, 0.7);
+}
+
+@theme inline {
+  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-leaf: var(--leaf);
+  --color-leaf-hover: var(--leaf-hover);
+  --color-on-leaf: var(--on-leaf);
+  --color-leaf-ink: var(--leaf-ink);
+  --color-leaf-soft: var(--leaf-soft);
+  --color-hero: var(--hero);
+  --color-citrus: var(--citrus);
+  --color-on-citrus: var(--on-citrus);
+  --color-citrus-ink: var(--citrus-ink);
+  --color-citrus-soft: var(--citrus-soft);
+  --color-tomato: var(--tomato);
+  --color-tomato-soft: var(--tomato-soft);
+
+  --shadow-float: var(--shadow-float);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
 /* Righe scorrevoli orizzontalmente (filtri, alternative) senza barra visibile */
 @utility no-scrollbar {
   scrollbar-width: none;
@@ -11,59 +103,198 @@
   }
 }
 
-@theme {
-  --color-brand-50: #fff9f0;
-  --color-brand-100: #feeed5;
-  --color-brand-200: #fed9aa;
-  --color-brand-300: #fdbf74;
-  --color-brand-400: #fb923c;
-  --color-brand-500: #f7931e;
-  --color-brand-600: #ea580c;
-  --color-brand-700: #c2410c;
-  --color-brand-800: #9a3412;
-  --color-brand-900: #7c2d12;
-
-  --color-primary: #f7931e;
-  --color-primary-hover: #ea580c;
-  --color-primary-muted: #fff3e5;
+/* Titoli: larghezza ridotta e spaziatura stretta, la tipografia fa da elemento grafico */
+@utility font-display {
+  font-stretch: 82%;
+  letter-spacing: -0.02em;
+  font-variation-settings: "opsz" 72;
 }
 
-:root {
-  --background: #fbfbfd;
-  --foreground: #1c1917;
-  --card-bg: #ffffff;
-  --card-border: #e7e5e4;
-  --muted-text: #78716c;
+/* Contenuto che si apre e chiude animando l'altezza reale */
+@utility collapse-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 320ms var(--ease-out-soft);
+  & > * {
+    min-height: 0;
+    overflow: hidden;
+  }
+  &[data-open="true"] {
+    grid-template-rows: 1fr;
+  }
 }
 
-.dark {
-  --background: #121214;
-  --foreground: #f5f5f4;
-  --card-bg: #1c1c20;
-  --card-border: #2e2e34;
-  --muted-text: #a8a29e;
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  scroll-behavior: smooth;
 }
 
 body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  min-height: 100vh;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "ss01";
+  min-height: 100dvh;
+  transition: background-color 250ms ease, color 250ms ease;
 }
 
-/* Custom scrollbars for compact mobile view */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+::selection {
+  background: var(--citrus);
+  color: var(--on-citrus);
 }
-::-webkit-scrollbar-track {
-  background: transparent;
+
+/* Focus visibile e coerente per la tastiera */
+:focus-visible {
+  outline: 2px solid var(--citrus);
+  outline-offset: 2px;
+  border-radius: 10px;
 }
-::-webkit-scrollbar-thumb {
-  background: rgba(160, 160, 160, 0.3);
-  border-radius: 9999px;
+
+button,
+[role="button"],
+label {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(160, 160, 160, 0.5);
+
+/* Gli input sotto i 16px fanno zoomare iOS: sul telefono li teniamo a 16px */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* ===== Movimento ===== */
+
+/* Ingresso del contenuto di una scheda (unico momento orchestrato) */
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Gli elementi della vista entrano in breve sequenza */
+.view-enter > * {
+  animation: view-in 420ms var(--ease-out-soft) backwards;
+}
+.view-enter > *:nth-child(2) { animation-delay: 40ms; }
+.view-enter > *:nth-child(3) { animation-delay: 80ms; }
+.view-enter > *:nth-child(4) { animation-delay: 120ms; }
+.view-enter > *:nth-child(n + 5) { animation-delay: 150ms; }
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.backdrop-enter {
+  animation: fade-in 220ms ease both;
+}
+
+.sheet-enter {
+  animation: sheet-up 380ms var(--ease-out-soft) both;
+}
+
+@media (min-width: 768px) {
+  .sheet-enter {
+    animation: dialog-in 300ms var(--ease-out-soft) both;
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 240ms ease both;
+}
+
+/* Spunta che si disegna */
+@keyframes check-draw {
+  from { stroke-dashoffset: 18; }
+  to { stroke-dashoffset: 0; }
+}
+
+.check-draw path {
+  stroke-dasharray: 18;
+  animation: check-draw 260ms var(--ease-out-soft) both;
+}
+
+@keyframes pop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+.pop {
+  animation: pop 320ms var(--ease-spring) both;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.pulse-dot {
+  animation: pulse-dot 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Scrollbar discreta su desktop */
+@media (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border-radius: 9999px;
+    border: 3px solid var(--paper);
+  }
 }

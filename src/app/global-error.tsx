@@ -40,37 +40,36 @@ export default function GlobalError({
         <title>Organizzatore Dieta - Ripristino</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </head>
-      <body style={{ margin: 0, background: "#121215", color: "#f5f5f4", fontFamily: "system-ui, -apple-system, sans-serif" }}>
+      <body style={{ margin: 0, background: "#0d1411", color: "#e8efe9", fontFamily: "system-ui, -apple-system, sans-serif" }}>
         <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "20px", boxSizing: "border-box" }}>
-          <div style={{ maxWidth: "420px", width: "100%", background: "#1a1a20", borderRadius: "24px", padding: "32px 24px", border: "1px solid #2a2a35", textAlign: "center", boxShadow: "0 20px 40px rgba(0,0,0,0.5)" }}>
-            <div style={{ width: "56px", height: "56px", borderRadius: "18px", background: "linear-gradient(135deg, #ea580c, #F7931E)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px auto", color: "#fff", fontWeight: "900", fontSize: "22px" }}>
-              OD
+          <div style={{ maxWidth: "420px", width: "100%", background: "#151e19", borderRadius: "24px", padding: "32px 24px", border: "1px solid #25322b", textAlign: "center", boxShadow: "0 20px 40px rgba(0,0,0,0.5)" }}>
+            <div style={{ width: "56px", height: "56px", borderRadius: "50%", background: "#f7931e", margin: "0 auto 20px auto" }}>
             </div>
             <h1 style={{ fontSize: "1.25rem", fontWeight: "800", margin: "0 0 10px 0", color: "#fff" }}>
               Si è verificato un problema di caricamento
             </h1>
-            <p style={{ fontSize: "0.875rem", color: "#a8a29e", lineHeight: "1.5", margin: "0 0 24px 0" }}>
+            <p style={{ fontSize: "0.875rem", color: "#a2b0a8", lineHeight: "1.5", margin: "0 0 24px 0" }}>
               La memoria del browser sul tuo dispositivo ha riscontrato un conflitto con una versione precedente. Tocca il pulsante qui sotto per ripristinare e caricare l&apos;app aggiornata.
             </p>
 
             <button
               onClick={handleHardReset}
-              style={{ width: "100%", padding: "14px", borderRadius: "14px", background: "linear-gradient(135deg, #ea580c, #F7931E)", color: "#fff", border: "none", fontWeight: "700", fontSize: "0.95rem", cursor: "pointer", marginBottom: "12px", boxShadow: "0 4px 14px rgba(234,88,12,0.3)" }}
+              style={{ width: "100%", padding: "14px", borderRadius: "999px", background: "#2f6e52", color: "#f2f8f4", border: "none", fontWeight: "700", fontSize: "0.95rem", cursor: "pointer", marginBottom: "12px" }}
             >
-              Ripristina e Riapri App
+              Ripristina e riapri
             </button>
 
             <button
               onClick={() => reset()}
-              style={{ width: "100%", padding: "12px", borderRadius: "14px", background: "transparent", color: "#a8a29e", border: "1px solid #33333d", fontWeight: "600", fontSize: "0.85rem", cursor: "pointer" }}
+              style={{ width: "100%", padding: "12px", borderRadius: "999px", background: "transparent", color: "#a2b0a8", border: "1px solid #34443b", fontWeight: "600", fontSize: "0.85rem", cursor: "pointer" }}
             >
-              Riprova Ricarica Rapida
+              Riprova
             </button>
 
             {error?.message && (
               <details style={{ marginTop: "20px", textAlign: "left", fontSize: "0.75rem", color: "#78716c" }}>
                 <summary style={{ cursor: "pointer" }}>Dettagli tecnici</summary>
-                <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", background: "#111115", padding: "10px", borderRadius: "8px", marginTop: "8px" }}>
+                <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", background: "#0d1411", padding: "10px", borderRadius: "8px", marginTop: "8px" }}>
                   {error.message}
                 </pre>
               </details>

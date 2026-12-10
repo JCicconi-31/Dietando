@@ -5,6 +5,7 @@ import { AuthScreen } from "@/components/AuthScreen";
 import { DietApp } from "@/components/DietApp";
 import { InstallAppModal } from "@/components/InstallAppModal";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
+import { LogoMark } from "@/components/ui/Logo";
 import {
   AuthUser,
   deleteUserAccount,
@@ -27,12 +28,10 @@ function useIsClient() {
 
 function LoadingScreen() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-stone-50 dark:bg-[#121215]">
-      <div className="flex flex-col items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#ea580c] to-[#F7931E] flex items-center justify-center text-white font-black text-xl animate-pulse">
-          OD
-        </div>
-        <span className="text-xs font-semibold text-stone-500">Caricamento in corso...</span>
+    <div className="min-h-dvh flex items-center justify-center bg-paper">
+      <div className="flex flex-col items-center gap-3 animate-fade-in">
+        <LogoMark size={48} className="pulse-dot" />
+        <span className="text-[14px] text-ink-2">Caricamento…</span>
       </div>
     </div>
   );

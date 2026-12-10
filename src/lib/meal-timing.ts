@@ -21,3 +21,12 @@ export function getNextMealId(meals: Meal[], now: Date = new Date()): string | n
   });
   return next?.id ?? null;
 }
+
+/** Orario indicativo entro cui consumare il pasto (es. "15:00"), se noto. */
+export function getMealEndLabel(type: MealType): string | null {
+  const end = MEAL_END_HOUR[type];
+  if (end === undefined) return null;
+  const h = Math.floor(end);
+  const m = Math.round((end - h) * 60);
+  return `${h}:${m.toString().padStart(2, "0")}`;
+}

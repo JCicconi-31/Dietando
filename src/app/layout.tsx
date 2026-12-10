@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/bricolage-grotesque/standard.css";
 import "./globals.css";
 import { PwaRegister } from "@/components/PwaRegister";
 
@@ -19,11 +20,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F7931E",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f2f4ee" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d1411" },
+  ],
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
 };
 
@@ -34,19 +36,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="it" suppressHydrationWarning className="h-full">
-      <body className="min-h-full flex flex-col transition-colors duration-200">
+      <body className="min-h-full flex flex-col">
         <script
           dangerouslySetInnerHTML={{
             __html: `(function() {
               try {
-                const savedTheme = localStorage.getItem('diet_theme');
-                if (savedTheme === 'dark') {
-                  document.documentElement.classList.add('dark');
-                } else if (savedTheme === 'light') {
-                  document.documentElement.classList.remove('dark');
-                } else {
-                  document.documentElement.classList.remove('dark');
-                }
+                var saved = localStorage.getItem('diet_theme');
+                var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.classList.toggle('dark', dark);
               } catch(e) {}
             })();`,
           }}

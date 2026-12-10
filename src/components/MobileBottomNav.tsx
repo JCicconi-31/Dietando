@@ -1,110 +1,96 @@
 "use client";
 
 import React from "react";
-import { Clock, Calendar, ShoppingBag, ShieldCheck } from "lucide-react";
+import { Sun, CalendarDays, ShoppingBasket, ListChecks } from "lucide-react";
 
 export type NavTab = "OGGI" | "SETTIMANA" | "SPESA" | "REGOLE";
+
+export const NAV_ITEMS: {
+  id: NavTab;
+  label: string;
+  icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
+}[] = [
+  { id: "OGGI", label: "Oggi", icon: Sun },
+  { id: "SETTIMANA", label: "Settimana", icon: CalendarDays },
+  { id: "SPESA", label: "Spesa", icon: ShoppingBasket },
+  { id: "REGOLE", label: "Regole", icon: ListChecks },
+];
 
 interface MobileBottomNavProps {
   activeTab: NavTab;
   onTabChange: (tab: NavTab) => void;
-  todayShortLabel?: string;
   unpurchasedCount?: number;
-  rulesCount?: number;
+  /** Regole non rispettate: mostrate come avviso sulla voce Regole. */
+  rulesWarnings?: number;
 }
 
+/** Barra di navigazione flottante per il telefono, con indicatore che scorre tra le voci. */
 export function MobileBottomNav({
   activeTab,
   onTabChange,
-  todayShortLabel = "Oggi",
   unpurchasedCount = 0,
-  rulesCount = 0,
+  rulesWarnings = 0,
 }: MobileBottomNavProps) {
-  const tabs: {
-    id: NavTab;
-    label: string;
-    subLabel?: string;
-    icon: React.ComponentType<{ size?: number; className?: string }>;
-    badge?: number;
-  }[] = [
-    {
-      id: "OGGI",
-      label: "Oggi",
-      subLabel: todayShortLabel,
-      icon: Clock,
-    },
-    {
-      id: "SETTIMANA",
-      label: "Settimana",
-      icon: Calendar,
-    },
-    {
-      id: "SPESA",
-      label: "Spesa",
-      icon: ShoppingBag,
-      badge: unpurchasedCount > 0 ? unpurchasedCount : undefined,
-    },
-    {
-      id: "REGOLE",
-      label: "Regole",
-      icon: ShieldCheck,
-      badge: rulesCount > 0 ? rulesCount : undefined,
-    },
-  ];
+  const activeIndex = Math.max(
+    0,
+    NAV_ITEMS.findIndex((t) => t.id === activeTab)
+  );
+
+  const badgeFor = (id: NavTab) => {
+    if (id === "SPESA" && unpurchasedCount > 0) return unpurchasedCount > 99 ? "99+" : String(unpurchasedCount);
+    if (id === "REGOLE" && rulesWarnings > 0) return String(rulesWarnings);
+    return null;
+  };
 
   return (
     <nav
-      aria-label="Navigazione principale mobile"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl bg-white/90 dark:bg-[#141418]/90 border-t border-stone-200/80 dark:border-stone-800/80 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.4)] pb-[max(env(safe-area-inset-bottom),0.35rem)] pt-1.5 transition-colors"
+      aria-label="Navigazione principale"
+      className="md:hidden fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] pointer-events-none"
     >
-      <div className="max-w-md mx-auto px-3 flex items-center justify-around">
-        {tabs.map((tab) => {
+      <div className="pointer-events-auto relative mx-auto max-w-md h-16 rounded-[22px] bg-surface/90 backdrop-blur-xl backdrop-saturate-150 border border-line shadow-float grid grid-cols-4 p-1.5">
+        {/* Indicatore della voce attiva */}
+        <span
+          aria-hidden
+          className="absolute top-1.5 bottom-1.5 left-1.5 rounded-2xl bg-leaf transition-transform duration-[420ms] ease-[var(--ease-out-soft)]"
+          style={{
+            width: "calc((100% - 0.75rem) / 4)",
+            transform: `translateX(${activeIndex * 100}%)`,
+          }}
+        />
+
+        {NAV_ITEMS.map((tab) => {
           const isActive = activeTab === tab.id;
           const Icon = tab.icon;
+          const badge = badgeFor(tab.id);
 
           return (
             <button
               key={tab.id}
+              type="button"
               onClick={() => onTabChange(tab.id)}
-              className={`relative flex-1 py-1.5 px-1 flex flex-col items-center justify-center gap-1 rounded-2xl transition-all active:scale-95 cursor-pointer select-none ${
-                isActive
-                  ? "text-[#F7931E] font-bold"
-                  : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 font-medium"
+              aria-current={isActive ? "page" : undefined}
+              className={`relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors duration-300 cursor-pointer active:scale-95 ${
+                isActive ? "text-on-leaf" : "text-ink-2"
               }`}
             >
-              {/* Icon Container con indicatore attivo */}
-              <div
-                className={`relative p-1.5 rounded-xl transition-all ${
-                  isActive
-                    ? "bg-orange-500/15 dark:bg-orange-500/25 text-[#ea580c] dark:text-[#F7931E]"
-                    : "bg-transparent"
-                }`}
-              >
-                <Icon size={20} />
-
-                {/* Badge conteggio (es. elementi spesa da comprare) */}
-                {tab.badge !== undefined && (
+              <span className="relative">
+                <Icon size={21} strokeWidth={isActive ? 2.3 : 1.9} />
+                {badge && (
                   <span
-                    className={`absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-black flex items-center justify-center shadow-xs ${
-                      isActive
-                        ? "bg-[#ea580c] text-white"
-                        : "bg-stone-300 dark:bg-stone-700 text-stone-800 dark:text-stone-200"
-                    }`}
+                    key={badge}
+                    className={`pop absolute -top-1.5 left-3.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10.5px] font-bold tabular-nums flex items-center justify-center ring-2 ${
+                      tab.id === "SPESA"
+                        ? "bg-citrus text-on-citrus"
+                        : "bg-tomato text-white dark:text-[#2a0d09]"
+                    } ${isActive ? "ring-leaf" : "ring-surface"}`}
                   >
-                    {tab.badge > 99 ? "99+" : tab.badge}
+                    {badge}
                   </span>
                 )}
-              </div>
-
-              {/* Etichetta */}
-              <span className="text-[11px] leading-none tracking-tight">
+              </span>
+              <span className={`text-[11.5px] leading-none ${isActive ? "font-semibold" : "font-medium"}`}>
                 {tab.label}
               </span>
-
-              {/* Barra indicatore attiva inferiore */}
-              {isActive && (
-                <span className="w-4 h-0.5 rounded-full bg-[#F7931E] mt-0.5 animate-in fade-in zoom-in-50 duration-150" />
-              )}
             </button>
           );
         })}

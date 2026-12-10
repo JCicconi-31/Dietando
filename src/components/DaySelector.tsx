@@ -37,6 +37,15 @@ export function getCurrentDayOfWeek(): DayOfWeek {
   }
 }
 
+/** Data di calendario del giorno indicato nella settimana corrente (lunedì-domenica). */
+export function getDateOfWeekDay(day: DayOfWeek, today: Date = new Date()): Date {
+  const todayIdx = (today.getDay() + 6) % 7; // lunedì = 0
+  const targetIdx = DAYS_INFO.findIndex((d) => d.key === day);
+  const date = new Date(today);
+  date.setDate(today.getDate() + (targetIdx - todayIdx));
+  return date;
+}
+
 interface DaySelectorProps {
   selectedDay: DayOfWeek;
   onSelectDay: (day: DayOfWeek) => void;
@@ -44,42 +53,49 @@ interface DaySelectorProps {
 }
 
 export function DaySelector({ selectedDay, onSelectDay, currentDay = "LUNEDI" }: DaySelectorProps) {
+  const selectedIndex = DAYS_INFO.findIndex((d) => d.key === selectedDay);
 
   return (
-    <div className="w-full py-1">
-      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-        {DAYS_INFO.map((d) => {
-          const isSelected = selectedDay === d.key;
-          const isToday = currentDay === d.key;
+    <div
+      role="tablist"
+      aria-label="Giorno della settimana"
+      className="relative grid grid-cols-7 p-1 rounded-[20px] bg-surface border border-line"
+    >
+      {/* Evidenziatore che scorre sul giorno scelto */}
+      <span
+        aria-hidden
+        className="absolute top-1 bottom-1 left-1 rounded-2xl bg-leaf transition-transform duration-[420ms] ease-[var(--ease-out-soft)]"
+        style={{
+          width: "calc((100% - 0.5rem) / 7)",
+          transform: `translateX(${selectedIndex * 100}%)`,
+        }}
+      />
+      {DAYS_INFO.map((d) => {
+        const isSelected = selectedDay === d.key;
+        const isToday = currentDay === d.key;
+        const date = getDateOfWeekDay(d.key).getDate();
 
-          return (
-            <button
-              key={d.key}
-              onClick={() => onSelectDay(d.key)}
-              className={`relative py-2 sm:py-2.5 px-1 rounded-xl text-xs font-semibold transition-all flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95 select-none ${
-                isSelected
-                  ? "bg-[#F7931E] text-white shadow-md shadow-orange-500/25 scale-[1.02] font-bold"
-                  : "bg-white dark:bg-[#1f1f23] text-stone-700 dark:text-stone-300 border border-stone-200/80 dark:border-stone-800 hover:border-orange-300 dark:hover:border-orange-750"
-              }`}
-            >
-              <span className="text-[11px] sm:text-xs truncate">{d.short}</span>
-              {isToday ? (
-                <span
-                  className={`text-[8.5px] px-1 rounded-full uppercase tracking-wider font-extrabold ${
-                    isSelected
-                      ? "bg-white/25 text-white"
-                      : "bg-orange-100 dark:bg-orange-950/70 text-orange-600 dark:text-orange-400"
-                  }`}
-                >
-                  Oggi
-                </span>
-              ) : (
-                <span className="text-[8.5px] opacity-0 select-none">&bull;</span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+        return (
+          <button
+            key={d.key}
+            type="button"
+            role="tab"
+            aria-selected={isSelected}
+            aria-label={`${d.label}${isToday ? ", oggi" : ""}`}
+            onClick={() => onSelectDay(d.key)}
+            className={`relative z-10 h-[60px] flex flex-col items-center justify-center rounded-2xl transition-colors duration-300 cursor-pointer active:scale-95 ${
+              isSelected ? "text-on-leaf" : "text-ink-2 hover:text-ink"
+            }`}
+          >
+            <span className="text-[12px] font-medium leading-none">{d.short}</span>
+            <span className="font-display text-[20px] font-bold leading-none mt-1 tabular-nums">{date}</span>
+            <span
+              aria-hidden
+              className={`absolute bottom-1.5 w-1 h-1 rounded-full ${isToday ? "bg-citrus" : "bg-transparent"}`}
+            />
+          </button>
+        );
+      })}
     </div>
   );
 }
