@@ -1,4 +1,4 @@
-const CACHE_NAME = "diet-organizer-v5";
+const CACHE_NAME = "diet-organizer-v6";
 const PRECACHE_ASSETS = [
   "/manifest.json",
   "/icons/icon-192.png",

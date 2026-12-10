@@ -58,7 +58,7 @@ export function AuthScreen({
       {/* Pannello del marchio */}
       <section className="relative overflow-hidden bg-hero text-on-leaf px-6 pt-[max(env(safe-area-inset-top),1.25rem)] pb-10 md:p-12 lg:p-16 flex flex-col">
         <div className="relative z-10 flex items-center gap-2.5">
-          <LogoMark size={34} leaf="#8fd1ae" />
+          <LogoMark size={34} tile="rgba(255,255,255,0.12)" />
           <span className="font-display font-bold text-[18px] flex-1">Organizzatore Dieta</span>
           <div className="md:hidden flex items-center">
             {onOpenInstall && !isStandalone && (
