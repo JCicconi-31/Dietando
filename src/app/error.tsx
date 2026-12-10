@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { LogoMark } from "@/components/ui/Logo";
+import { btn } from "@/components/ui/Sheet";
 
 export default function ErrorPage({
   error,
@@ -34,39 +36,28 @@ export default function ErrorPage({
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-stone-50 dark:bg-[#121215] text-stone-900 dark:text-stone-100">
-      <div className="max-w-md w-full bg-white dark:bg-[#1a1a20] rounded-3xl p-6 sm:p-8 border border-stone-200 dark:border-stone-800 text-center shadow-xl">
-        <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#ea580c] to-[#F7931E] flex items-center justify-center mx-auto mb-4 text-white font-black text-xl shadow-md shadow-orange-500/25">
-          OD
-        </div>
-        <h1 className="text-xl font-black text-stone-900 dark:text-stone-100 mb-2">
-          Si è verificato un errore
-        </h1>
-        <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-400 mb-6">
-          La pagina non è riuscita a caricarsi correttamente a causa di dati in memoria non sincronizzati.
+    <div className="min-h-dvh flex items-center justify-center p-5 bg-paper text-ink">
+      <div className="max-w-md w-full text-center">
+        <LogoMark size={52} className="mx-auto" />
+        <h1 className="font-display font-bold text-[28px] leading-tight mt-5">La pagina non si è caricata</h1>
+        <p className="text-[15px] text-ink-2 mt-2">
+          Di solito dipende da dati salvati da una versione precedente dell&apos;app. Il ripristino li aggiorna senza
+          toccare il tuo account.
         </p>
 
-        <div className="space-y-2.5">
-          <button
-            onClick={handleHardReset}
-            className="w-full py-3 px-4 rounded-xl font-bold text-sm bg-gradient-to-r from-[#ea580c] to-[#F7931E] text-white shadow-md shadow-orange-500/25 cursor-pointer active:scale-95 transition-transform"
-          >
-            Ripristina e Riapri App
+        <div className="grid gap-2 mt-7">
+          <button type="button" onClick={handleHardReset} className={btn.primary + " w-full h-12"}>
+            Ripristina e riapri
           </button>
-          <button
-            onClick={() => reset()}
-            className="w-full py-2.5 px-4 rounded-xl font-semibold text-xs bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700 cursor-pointer transition-colors"
-          >
-            Riprova Ricarica
+          <button type="button" onClick={() => reset()} className={btn.ghost + " w-full h-11"}>
+            Riprova
           </button>
         </div>
 
         {error?.message && (
-          <details className="mt-4 text-left text-[11px] text-stone-400">
+          <details className="mt-6 text-left text-[13px] text-ink-3">
             <summary className="cursor-pointer">Dettagli tecnici</summary>
-            <pre className="mt-2 p-2 bg-stone-100 dark:bg-stone-900 rounded-lg overflow-x-auto">
-              {error.message}
-            </pre>
+            <pre className="mt-2 p-3 bg-sunken rounded-xl overflow-x-auto whitespace-pre-wrap">{error.message}</pre>
           </details>
         )}
       </div>

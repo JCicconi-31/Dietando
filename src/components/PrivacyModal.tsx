@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, ShieldAlert, Trash2, CheckCircle2 } from "lucide-react";
+import { ShieldCheck, Trash2, CheckCircle2 } from "lucide-react";
+import { Sheet, btn } from "@/components/ui/Sheet";
 
 interface PrivacyModalProps {
   isOpen: boolean;
@@ -10,13 +11,30 @@ interface PrivacyModalProps {
   onDeleteAllData: () => Promise<string | null>;
 }
 
+const POINTS: { title: string; text: string }[] = [
+  {
+    title: "Nessun tracciamento",
+    text: "Niente cookie di profilazione e niente tracker di terze parti.",
+  },
+  {
+    title: "Dati separati per utente",
+    text: "Ogni account vede solo il proprio piano e le proprie scelte.",
+  },
+  {
+    title: "Il PDF non passa da qui",
+    text: "Il piano si importa come JSON: il PDF del nutrizionista resta nel tuo assistente AI.",
+  },
+  {
+    title: "Funziona anche offline",
+    text: "I dati restano sul dispositivo e si sincronizzano col tuo account quando torni online.",
+  },
+];
+
 export function PrivacyModal({ isOpen, onClose, onDeleteAllData }: PrivacyModalProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deletedDone, setDeletedDone] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  if (!isOpen) return null;
 
   const handleDelete = async () => {
     setIsDeleting(true);
@@ -36,94 +54,62 @@ export function PrivacyModal({ isOpen, onClose, onDeleteAllData }: PrivacyModalP
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white dark:bg-[#1a1a1e] rounded-3xl max-w-lg w-full p-6 border border-stone-200 dark:border-stone-800 shadow-2xl space-y-4">
-        {/* Header Modale */}
-        <div className="flex items-center justify-between pb-2 border-b border-stone-100 dark:border-stone-850">
-          <div className="flex items-center gap-2 text-stone-900 dark:text-stone-100 font-bold text-base">
-            <ShieldAlert size={20} className="text-[#F7931E]" />
-            Privacy e Trattamento Dati
+    <Sheet
+      isOpen={isOpen}
+      onClose={onClose}
+      icon={<ShieldCheck size={20} />}
+      title="Privacy e dati"
+      subtitle="Come vengono trattati i tuoi dati alimentari"
+    >
+      <div className="space-y-6">
+        <dl className="space-y-3.5">
+          {POINTS.map((p) => (
+            <div key={p.title}>
+              <dt className="text-[15px] font-semibold text-ink">{p.title}</dt>
+              <dd className="text-[14.5px] text-ink-2 leading-relaxed">{p.text}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <section className="rounded-[20px] bg-tomato-soft/60 p-4 space-y-3">
+          <div>
+            <h3 className="text-[15px] font-semibold text-ink">Diritto all&apos;oblio</h3>
+            <p className="text-[14px] text-ink-2">
+              Elimina l&apos;account e tutti i dati salvati sul server e su questo dispositivo.
+            </p>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        {/* Testo Informativa */}
-        <div className="space-y-3 text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
-          <p>
-            <strong>Organizzatore Dieta</strong> è progettato nel pieno rispetto della tua privacy e
-            della riservatezza dei tuoi dati alimentari e sanitari:
-          </p>
-          <ul className="list-disc pl-5 space-y-1.5 text-stone-500 dark:text-stone-400 text-xs">
-            <li>
-              <strong>Zero Analytics:</strong> Nessun cookie di profilazione, nessun tracker di terze
-              parti (no Google Analytics, no Facebook Pixel).
-            </li>
-            <li>
-              <strong>Dati Isolati:</strong> Ogni utente ha un profilo separato con dati completamente
-              inaccessibili agli altri utenti.
-            </li>
-            <li>
-              <strong>Nessuna conservazione PDF:</strong> I file caricati per l&apos;estrazione non vengono
-              conservati sui server una volta elaborati.
-            </li>
-            <li>
-              <strong>Offline first e sincronizzazione:</strong> I tuoi dati sono memorizzati sul
-              dispositivo e sincronizzati sul tuo account, accessibile solo con la tua sessione.
-            </li>
-          </ul>
-        </div>
-
-        {/* Zona Eliminazione Account e Dati */}
-        <div className="pt-3 border-t border-stone-100 dark:border-stone-850 space-y-3">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-            Diritto all&apos;oblio (Elimina dati)
-          </h4>
 
           {deletedDone ? (
-            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 flex items-center gap-2 text-xs font-semibold">
-              <CheckCircle2 size={16} /> Tutti i dati locali e la sessione sono stati eliminati.
-            </div>
+            <p className="flex items-center gap-2 text-[14.5px] font-semibold text-leaf-ink">
+              <CheckCircle2 size={18} /> Account e dati eliminati.
+            </p>
           ) : !confirmDelete ? (
-            <button
-              onClick={() => setConfirmDelete(true)}
-              className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center justify-center gap-2 transition-all"
-            >
-              <Trash2 size={15} />
-              Elimina il mio account e tutti i miei dati
+            <button type="button" onClick={() => setConfirmDelete(true)} className={btn.danger + " -ml-2 px-3"}>
+              <Trash2 size={16} /> Elimina account e dati
             </button>
           ) : (
-            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 space-y-2.5">
-              <p className="text-xs text-rose-800 dark:text-rose-300 font-medium">
-                Sei sicuro? Questa azione eliminerà permanentemente l&apos;account e tutti i dati
-                salvati sul server e su questo dispositivo (piano, selezioni, preferenze e spunte).
+            <div className="space-y-3">
+              <p className="text-[14px] font-medium text-tomato">
+                L&apos;eliminazione è definitiva: piano, scelte, preferenze e spunte non si potranno recuperare.
               </p>
-              {deleteError && (
-                <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">{deleteError}</p>
-              )}
-              <div className="flex gap-2">
+              {deleteError && <p className="text-[14px] font-semibold text-tomato">{deleteError}</p>}
+              <div className="flex flex-wrap gap-2">
                 <button
+                  type="button"
                   onClick={handleDelete}
                   disabled={isDeleting}
-                  className="flex-1 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold transition-colors"
+                  className="inline-flex items-center justify-center h-11 px-5 rounded-full bg-tomato text-white dark:text-[#2a0d09] font-semibold text-[15px] disabled:opacity-60 cursor-pointer"
                 >
-                  {isDeleting ? "Eliminazione..." : "Conferma eliminazione"}
+                  {isDeleting ? "Eliminazione…" : "Elimina definitivamente"}
                 </button>
-                <button
-                  onClick={() => setConfirmDelete(false)}
-                  className="px-4 py-2 rounded-lg bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-xs font-semibold"
-                >
+                <button type="button" onClick={() => setConfirmDelete(false)} className={btn.ghost + " h-11"}>
                   Annulla
                 </button>
               </div>
             </div>
           )}
-        </div>
+        </section>
       </div>
-    </div>
+    </Sheet>
   );
 }

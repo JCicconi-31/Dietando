@@ -1,21 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  X,
-  FileJson,
-  Copy,
-  Check,
-  Upload,
-  AlertTriangle,
-  Sparkles,
-  CheckCircle2,
-  Calendar,
-  Layers,
-} from "lucide-react";
+import { FileUp, Copy, Check, Upload, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { EXTRACTOR_AI_PROMPT } from "@/lib/ai-prompt";
 import { PlanImportSchema, ValidatedPlan } from "@/lib/plan-schema";
 import { Plan } from "@/types/diet";
+import { Sheet, btn } from "@/components/ui/Sheet";
 
 interface ImportJsonModalProps {
   isOpen: boolean;
@@ -23,50 +13,41 @@ interface ImportJsonModalProps {
   onPlanImported: (plan: Plan) => void;
 }
 
-export function ImportJsonModal({
-  isOpen,
-  onClose,
-  onPlanImported,
-}: ImportJsonModalProps) {
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex gap-3.5">
+      <span className="w-8 h-8 rounded-full bg-leaf-soft text-leaf-ink font-display font-bold text-[15px] flex items-center justify-center shrink-0">
+        {n}
+      </span>
+      <div className="flex-1 min-w-0 pt-0.5 space-y-2.5">
+        <h3 className="text-[16px] font-semibold text-ink">{title}</h3>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+export function ImportJsonModal({ isOpen, onClose, onPlanImported }: ImportJsonModalProps) {
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [jsonText, setJsonText] = useState("");
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [validatedPlan, setValidatedPlan] = useState<ValidatedPlan | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
-
-  if (!isOpen) return null;
+  const [fileName, setFileName] = useState<string | null>(null);
 
   const handleCopyPrompt = async () => {
     try {
       await navigator.clipboard.writeText(EXTRACTOR_AI_PROMPT);
-      setCopiedPrompt(true);
-      setTimeout(() => setCopiedPrompt(false), 2500);
     } catch {
-      // Fallback
       const ta = document.createElement("textarea");
       ta.value = EXTRACTOR_AI_PROMPT;
       document.body.appendChild(ta);
       ta.select();
       document.execCommand("copy");
       document.body.removeChild(ta);
-      setCopiedPrompt(true);
-      setTimeout(() => setCopiedPrompt(false), 2500);
     }
-  };
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const content = event.target?.result as string;
-      if (content) {
-        setJsonText(content);
-        validateJson(content);
-      }
-    };
-    reader.readAsText(file);
+    setCopiedPrompt(true);
+    setTimeout(() => setCopiedPrompt(false), 2500);
   };
 
   const validateJson = (rawContent: string) => {
@@ -75,7 +56,7 @@ export function ImportJsonModal({
 
     let parsed: unknown;
     try {
-      // Pulisci eventuali backtick markdown (\`\`\`json ...) se l'utente ha copiato l'intero blocco
+      // Toglie eventuali blocchi markdown (```json ... ```) copiati insieme al JSON
       let cleaned = rawContent.trim();
       if (cleaned.startsWith("```json")) {
         cleaned = cleaned.replace(/^```json/, "").replace(/```$/, "").trim();
@@ -85,19 +66,31 @@ export function ImportJsonModal({
       parsed = JSON.parse(cleaned);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      setValidationErrors([`Errore sintattico JSON: ${message}`]);
+      setValidationErrors([`Il testo non è un JSON valido: ${message}`]);
       return;
     }
 
     const result = PlanImportSchema.safeParse(parsed);
     if (!result.success) {
-      const errors = result.error.issues.map(
-        (issue) => `[${issue.path.join(" -> ")}]: ${issue.message}`
-      );
-      setValidationErrors(errors);
+      setValidationErrors(result.error.issues.map((issue) => `${issue.path.join(" → ") || "radice"}: ${issue.message}`));
     } else {
       setValidatedPlan(result.data);
     }
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const content = event.target?.result as string;
+      if (content) {
+        setJsonText(content);
+        validateJson(content);
+      }
+    };
+    reader.readAsText(file);
   };
 
   const handleConfirmImport = () => {
@@ -111,149 +104,93 @@ export function ImportJsonModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in overflow-y-auto">
-      <div className="bg-white dark:bg-[#1a1a1e] rounded-3xl max-w-2xl w-full p-5 sm:p-6 border border-stone-200 dark:border-stone-800 shadow-2xl space-y-4 my-8 max-h-[90vh] flex flex-col">
-        {/* Header Modale */}
-        <div className="flex items-center justify-between pb-2 border-b border-stone-100 dark:border-stone-850 shrink-0">
-          <div className="flex items-center gap-2 text-stone-900 dark:text-stone-100 font-bold text-base">
-            <FileJson size={20} className="text-[#F7931E]" />
-            Importa Piano Alimentare (File JSON)
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
-          >
-            <X size={20} />
+    <Sheet
+      isOpen={isOpen}
+      onClose={onClose}
+      size="lg"
+      icon={<FileUp size={20} />}
+      title="Importa il piano alimentare"
+      subtitle="Dal PDF del nutrizionista a un piano pronto da usare"
+      footer={
+        validatedPlan ? (
+          <button type="button" onClick={handleConfirmImport} disabled={isSuccess} className={btn.primary + " w-full h-12"}>
+            {isSuccess ? <CheckCircle2 size={18} className="pop" /> : <Check size={18} />}
+            {isSuccess ? "Piano importato" : "Usa questo piano"}
           </button>
-        </div>
+        ) : undefined
+      }
+    >
+      <div className="space-y-6">
+        <Step n={1} title="Copia il prompt">
+          <p className="text-[14.5px] text-ink-2 leading-relaxed">
+            Apri Gemini o Claude, allega il PDF del nutrizionista e incolla il prompt: otterrai il JSON nel formato
+            giusto per questa app.
+          </p>
+          <button type="button" onClick={handleCopyPrompt} className={btn.secondary + " h-10"}>
+            {copiedPrompt ? <Check size={16} className="pop text-leaf-ink" /> : <Copy size={16} />}
+            {copiedPrompt ? "Prompt copiato" : "Copia il prompt"}
+          </button>
+        </Step>
 
-        {/* Corpo con scroll */}
-        <div className="overflow-y-auto space-y-4 pr-1 flex-1">
-          {/* STEP 1: Genera il JSON con Gemini / Claude */}
-          <div className="p-4 rounded-2xl bg-orange-50/70 dark:bg-orange-950/20 border border-orange-200/60 dark:border-orange-900/40 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#ea580c] dark:text-orange-400 flex items-center gap-1.5">
-                <Sparkles size={14} /> 1. Genera il JSON dal tuo PDF con AI
+        <Step n={2} title="Carica o incolla il JSON">
+          <label
+            htmlFor="json-file-input"
+            className="flex items-center gap-3 rounded-[18px] border-2 border-dashed border-line-strong hover:border-leaf hover:bg-leaf-soft/40 px-4 py-3.5 cursor-pointer transition-colors"
+          >
+            <Upload size={20} className="text-leaf-ink shrink-0" />
+            <span className="min-w-0">
+              <span className="block text-[15px] font-semibold text-ink truncate">
+                {fileName ?? "Scegli un file .json"}
               </span>
-              <button
-                onClick={handleCopyPrompt}
-                className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#F7931E] hover:bg-[#ea580c] text-white flex items-center gap-1.5 transition-colors shadow-sm"
-              >
-                {copiedPrompt ? <Check size={13} strokeWidth={3} /> : <Copy size={13} />}
-                <span>{copiedPrompt ? "Copiato!" : "Copia Prompt"}</span>
-              </button>
-            </div>
-            <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
-              Carica il tuo PDF su <strong>Gemini</strong> o <strong>Claude</strong>, incolla il prompt
-              copiato con il pulsante sopra e otterrai il codice JSON con tutti i pasti e le regole nel
-              formato esatto per questa app.
-            </p>
-          </div>
+              <span className="block text-[13px] text-ink-3">oppure incolla il testo qui sotto</span>
+            </span>
+          </label>
+          <input type="file" accept=".json,application/json" onChange={handleFileUpload} className="sr-only" id="json-file-input" />
 
-          {/* STEP 2: Carica il file JSON o incolla il testo */}
-          <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-              2. Carica il file .json o incolla il contenuto
-            </label>
+          <textarea
+            rows={5}
+            value={jsonText}
+            onChange={(e) => {
+              setJsonText(e.target.value);
+              if (e.target.value.trim()) validateJson(e.target.value);
+              else {
+                setValidatedPlan(null);
+                setValidationErrors([]);
+              }
+            }}
+            placeholder='{"title": "...", "days": [...]}'
+            aria-label="Testo JSON del piano"
+            className="w-full p-3.5 rounded-[16px] bg-paper border border-line text-[13px] font-mono text-ink placeholder:text-ink-3 focus:outline-none focus-visible:outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15 transition-[border-color,box-shadow]"
+          />
 
-            {/* Input File Drag & Drop */}
-            <div className="border-2 border-dashed border-stone-200 dark:border-stone-800 hover:border-[#F7931E] rounded-2xl p-4 text-center cursor-pointer transition-colors">
-              <input
-                type="file"
-                accept=".json,application/json"
-                onChange={handleFileUpload}
-                className="hidden"
-                id="json-file-input"
-              />
-              <label
-                htmlFor="json-file-input"
-                className="cursor-pointer flex flex-col items-center gap-1.5"
-              >
-                <Upload size={22} className="text-[#F7931E]" />
-                <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">
-                  Seleziona file .json dal tuo dispositivo
-                </span>
-                <span className="text-[11px] text-stone-400">oppure incolla il testo nel box qui sotto</span>
-              </label>
-            </div>
-
-            {/* Textarea per incollare direttamente */}
-            <textarea
-              rows={4}
-              value={jsonText}
-              onChange={(e) => {
-                setJsonText(e.target.value);
-                if (e.target.value.trim()) {
-                  validateJson(e.target.value);
-                } else {
-                  setValidatedPlan(null);
-                  setValidationErrors([]);
-                }
-              }}
-              placeholder='Incolla qui il codice JSON generato da Gemini o Claude {"title": "...", "days": [...]}'
-              className="w-full p-3 text-xs font-mono rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#202025] text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-[#F7931E]"
-            />
-          </div>
-
-          {/* Errori di validazione */}
           {validationErrors.length > 0 && (
-            <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-rose-700 dark:text-rose-400">
-                <AlertTriangle size={15} /> Errori di validazione nel file JSON:
-              </div>
-              <ul className="list-disc pl-5 text-[11px] text-rose-600 dark:text-rose-300 space-y-1 max-h-32 overflow-y-auto">
+            <div className="rounded-[16px] bg-tomato-soft/70 p-3.5">
+              <p className="flex items-center gap-2 text-[14px] font-semibold text-tomato">
+                <AlertTriangle size={16} /> Il piano non si può importare così
+              </p>
+              <ul className="mt-1.5 pl-6 list-disc text-[13px] text-ink-2 space-y-1 max-h-32 overflow-y-auto">
                 {validationErrors.map((err, i) => (
                   <li key={i}>{err}</li>
                 ))}
               </ul>
             </div>
           )}
+        </Step>
 
-          {/* STEP 3: Revisione Obbligatoria prima del salvataggio */}
-          {validatedPlan && (
-            <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 space-y-3">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                <CheckCircle2 size={16} /> 3. Schermata di Revisione del Piano
-              </div>
-
-              <div className="space-y-1.5 text-xs text-stone-800 dark:text-stone-200">
-                <div>
-                  <strong>Titolo:</strong> {validatedPlan.title}
-                </div>
-                {validatedPlan.notes && (
-                  <div>
-                    <strong>Note:</strong> {validatedPlan.notes}
-                  </div>
-                )}
-                <div className="flex items-center gap-3 pt-1 text-stone-600 dark:text-stone-400">
-                  <span className="flex items-center gap-1">
-                    <Calendar size={13} /> {validatedPlan.days.length} giorni trovati
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Layers size={13} /> {validatedPlan.rules.length} regole rilevate
-                  </span>
-                </div>
-              </div>
-
-              <div className="pt-2">
-                <button
-                  onClick={handleConfirmImport}
-                  className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-2 transition-colors shadow-sm"
-                >
-                  <Check size={16} />
-                  Conferma e Applica Piano all&apos;App
-                </button>
-              </div>
+        {validatedPlan && (
+          <Step n={3} title="Controlla e conferma">
+            <div className="rounded-[18px] bg-leaf-soft p-4">
+              <p className="font-display font-bold text-[19px] leading-snug">{validatedPlan.title}</p>
+              <p className="text-[14px] text-ink-2 mt-0.5">
+                {validatedPlan.days.length} giorni, {validatedPlan.rules.length} regole
+              </p>
+              {validatedPlan.notes && (
+                <p className="text-[14px] text-ink mt-2 leading-relaxed line-clamp-3">{validatedPlan.notes}</p>
+              )}
             </div>
-          )}
-
-          {isSuccess && (
-            <div className="p-3 rounded-xl bg-emerald-100 text-emerald-800 text-center font-bold text-xs">
-              Piano importato e applicato con successo!
-            </div>
-          )}
-        </div>
+          </Step>
+        )}
       </div>
-    </div>
+    </Sheet>
   );
 }

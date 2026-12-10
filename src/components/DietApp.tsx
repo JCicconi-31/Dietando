@@ -1,35 +1,28 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import {
-  Calendar,
-  ShoppingBag,
-  ClipboardList,
-  Clock,
-  ArrowRight,
-  Info,
-  ChevronDown,
-  ChevronUp,
-} from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { Header } from "@/components/Header";
-import { DaySelector, getCurrentDayOfWeek, DAYS_INFO } from "@/components/DaySelector";
+import { AppSidebar } from "@/components/AppSidebar";
+import { DaySelector, getCurrentDayOfWeek, getDateOfWeekDay, DAYS_INFO } from "@/components/DaySelector";
 import { MealCard } from "@/components/MealCard";
-import { DietBanner } from "@/components/DietBanner";
 import { ShoppingListView } from "@/components/ShoppingListView";
-import { MobileBottomNav } from "@/components/MobileBottomNav";
+import { RulesView } from "@/components/RulesView";
+import { MobileBottomNav, NavTab } from "@/components/MobileBottomNav";
 import { ImportJsonModal } from "@/components/ImportJsonModal";
 import { PrivacyModal } from "@/components/PrivacyModal";
 import { AccountModal } from "@/components/AccountModal";
 import { InstallAppModal } from "@/components/InstallAppModal";
+import { PlanSheet } from "@/components/PlanSheet";
 import { EmptyPlanState } from "@/components/EmptyPlanState";
 import { validateDietRules } from "@/lib/rules-validator";
 import { useDietStore } from "@/lib/client-store";
 import type { AuthUser } from "@/lib/client-auth";
 import { aggregateShoppingList } from "@/lib/shopping-list";
 import { getNextMealId } from "@/lib/meal-timing";
-import { DayOfWeek } from "@/types/diet";
+import { DayOfWeek, Meal } from "@/types/diet";
 
-type AppTab = "OGGI" | "SETTIMANA" | "SPESA" | "REGOLE";
+type AppTab = NavTab;
 
 interface DietAppProps {
   currentUser: AuthUser;
@@ -44,6 +37,9 @@ interface DietAppProps {
   hasNativePrompt: boolean;
   onNativeInstall: () => Promise<boolean>;
 }
+
+const longDate = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long" });
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
  * Applicazione principale per l'utente autenticato.
@@ -60,9 +56,6 @@ export function DietApp({
   hasNativePrompt,
   onNativeInstall: triggerInstall,
 }: DietAppProps) {
-  const handleDeleteAllData = handleDeleteAccount;
-
-  // Store dati isolato per l'utente loggato
   const {
     plan,
     selections,
@@ -89,7 +82,7 @@ export function DietApp({
   } = useDietStore(currentUser.id, onSessionExpired);
 
   const [activeTab, setActiveTabState] = useState<AppTab>("OGGI");
-  // Cambiando scheda si riparte dall'inizio della pagina (prima restava lo scroll precedente).
+  // Cambiando scheda si riparte dall'inizio della pagina.
   const setActiveTab = (tab: AppTab) => {
     setActiveTabState(tab);
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -101,28 +94,23 @@ export function DietApp({
     const timer = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(timer);
   }, []);
-  // Il componente è montato solo lato client, quindi il giorno corrente si può calcolare subito.
   const [todayKey] = useState<DayOfWeek>(getCurrentDayOfWeek);
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>(todayKey);
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [isImportJsonOpen, setIsImportJsonOpen] = useState(false);
   const [isInstallOpen, setIsInstallOpen] = useState(false);
+  const [isPlanOpen, setIsPlanOpen] = useState(false);
 
-  // Filtri e gestione visualizzazione pasti per mobile
   const [todayMealFilter, setTodayMealFilter] = useState<string>("ALL");
   const [weekMealFilter, setWeekMealFilter] = useState<string>("ALL");
   const [expandedMeals, setExpandedMeals] = useState<Record<string, boolean>>({});
 
-  const isMealExpanded = (mealKey: string, defaultExpanded: boolean = true) => {
-    return expandedMeals[mealKey] !== undefined ? expandedMeals[mealKey] : defaultExpanded;
-  };
+  const isMealExpanded = (mealKey: string, defaultExpanded: boolean = true) =>
+    expandedMeals[mealKey] !== undefined ? expandedMeals[mealKey] : defaultExpanded;
 
   const toggleMealExpanded = (mealKey: string, currentVal: boolean = true) => {
-    setExpandedMeals((prev) => ({
-      ...prev,
-      [mealKey]: !isMealExpanded(mealKey, currentVal),
-    }));
+    setExpandedMeals((prev) => ({ ...prev, [mealKey]: !isMealExpanded(mealKey, currentVal) }));
   };
 
   const setAllMealsExpanded = (mealKeys: string[], expanded: boolean) => {
@@ -133,7 +121,7 @@ export function DietApp({
     setExpandedMeals((prev) => ({ ...prev, ...nextState }));
   };
 
-  // Conteggio articoli rimanenti nella lista spesa per badge mobile
+  // Prodotti ancora da comprare, per il contatore nella navigazione
   const unpurchasedCount = useMemo(() => {
     if (!plan) return 0;
     try {
@@ -144,348 +132,279 @@ export function DietApp({
         purchasedItems,
         selectedDays: selectedShoppingDays,
       });
-      return groups.reduce(
-        (acc, group) => acc + group.items.filter((item) => !item.isPurchased).length,
-        0
-      );
+      return groups.reduce((acc, group) => acc + group.items.filter((item) => !item.isPurchased).length, 0);
     } catch {
       return 0;
     }
   }, [plan, selections, weeksCount, addFixedVegetables, fixedVegetableGrams, selectedShoppingDays, purchasedItems]);
 
+  const ruleResults = useMemo(() => (plan ? validateDietRules(plan, selections) : []), [plan, selections]);
+  const rulesWarnings = ruleResults.filter((r) => !r.passed).length;
+
   const todayDayPlan = plan?.days.find((d) => d.dayOfWeek === todayKey) || plan?.days[0];
   const activeDayPlan = plan?.days.find((d) => d.dayOfWeek === selectedDay) || plan?.days[0];
 
-  // Prossimo pasto di oggi: i pasti già passati partono ridotti, così si vede subito cosa mangiare.
+  // Prossimo pasto di oggi: i pasti già passati partono ridotti.
   const todayMealsList = todayDayPlan?.meals ?? [];
   const nextMealId = getNextMealId(todayMealsList, now);
   const nextMealIndex = todayMealsList.findIndex((m) => m.id === nextMealId);
   const isTodayMealPast = (mealId: string) =>
-    nextMealIndex > 0 && todayMealsList.findIndex((m) => m.id === mealId) < nextMealIndex;
+    nextMealId === null
+      ? true
+      : nextMealIndex > 0 && todayMealsList.findIndex((m) => m.id === mealId) < nextMealIndex;
+  const nextMeal = todayMealsList.find((m) => m.id === nextMealId);
 
   const todayLabel = DAYS_INFO.find((d) => d.key === todayKey)?.label || "Oggi";
   const selectedDayLabel = DAYS_INFO.find((d) => d.key === selectedDay)?.label || "Lunedì";
 
+  const renderMeal = (meal: Meal, day: DayOfWeek, dayLabel: string, opts: { isNext: boolean; isPast: boolean }) => {
+    const mealKey = `${day}_${meal.id}`;
+    const defaultOpen = !opts.isPast;
+    return (
+      <MealCard
+        key={meal.id}
+        meal={meal}
+        dayOfWeek={day}
+        dayLabel={dayLabel}
+        isNext={opts.isNext}
+        isPast={opts.isPast}
+        selection={selections[`${day}_${meal.mealType}`]}
+        addFixedVegetables={addFixedVegetables}
+        fixedVegetableGrams={fixedVegetableGrams}
+        onSelectOption={(optId) => setOption(day, meal.mealType, optId)}
+        onToggleFreeMeal={() => toggleFreeMeal(day, meal.mealType)}
+        onAddCustomOption={(data) => addCustomOption(day, meal.mealType, data)}
+        onRemoveCustomOption={(optId) => removeCustomOption(day, meal.mealType, optId)}
+        isExpanded={isMealExpanded(mealKey, defaultOpen)}
+        onToggleExpand={() => toggleMealExpanded(mealKey, defaultOpen)}
+      />
+    );
+  };
+
+  /* ---------- Intestazione di ogni sezione ---------- */
+  const pageHeader = (() => {
+    switch (activeTab) {
+      case "OGGI":
+        return {
+          title: capitalize(longDate.format(now)),
+          subtitle: nextMeal
+            ? `Prossimo pasto: ${nextMeal.name.toLowerCase()}.`
+            : "Per oggi hai finito. Domani si riparte dalla colazione.",
+        };
+      case "SETTIMANA":
+        return {
+          title: "La settimana",
+          subtitle: "Scegli le alternative di ogni giorno: la spesa si aggiorna da sola.",
+        };
+      case "SPESA":
+        return {
+          title: "Lista della spesa",
+          subtitle: "Calcolata sui pasti scelti, divisa per reparto.",
+        };
+      case "REGOLE":
+        return {
+          title: "Regole del piano",
+          subtitle: "Le frequenze settimanali indicate dal nutrizionista.",
+        };
+    }
+  })();
+
+  /** Filtri rapidi per pasto e pulsante apri/chiudi tutti. */
+  const mealToolbar = ({
+    meals,
+    day,
+    filter,
+    setFilter,
+    defaultOpen,
+  }: {
+    meals: Meal[];
+    day: DayOfWeek;
+    filter: string;
+    setFilter: (f: string) => void;
+    defaultOpen: (m: Meal) => boolean;
+  }) => {
+    const keys = meals.map((m) => `${day}_${m.id}`);
+    const allOpen = meals.length > 0 && meals.every((m) => isMealExpanded(`${day}_${m.id}`, defaultOpen(m)));
+    const chip = (active: boolean) =>
+      `shrink-0 h-9 px-3.5 rounded-full text-[13.5px] transition-colors duration-200 cursor-pointer active:scale-[0.97] ${
+        active ? "bg-ink text-paper font-semibold" : "bg-surface border border-line text-ink-2 hover:text-ink font-medium"
+      }`;
+
+    return (
+      <div className="flex items-center gap-2">
+        {meals.length > 1 ? (
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0 -mx-4 px-4 md:mx-0 md:px-0">
+            <button type="button" onClick={() => setFilter("ALL")} className={chip(filter === "ALL")}>
+              Tutti
+            </button>
+            {meals.map((meal) => {
+              const isSelected = filter === meal.mealType || filter === meal.id;
+              return (
+                <button
+                  key={meal.id}
+                  type="button"
+                  onClick={() => {
+                    setFilter(isSelected ? "ALL" : meal.mealType);
+                    setExpandedMeals((prev) => ({ ...prev, [`${day}_${meal.id}`]: true }));
+                  }}
+                  className={chip(isSelected)}
+                >
+                  {meal.name}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex-1" />
+        )}
+        <button
+          type="button"
+          onClick={() => setAllMealsExpanded(keys, !allOpen)}
+          title={allOpen ? "Riduci tutti i pasti" : "Apri tutti i pasti"}
+          aria-label={allOpen ? "Riduci tutti i pasti" : "Apri tutti i pasti"}
+          className="shrink-0 w-9 h-9 rounded-full bg-surface border border-line flex items-center justify-center text-ink-2 hover:text-ink transition-colors cursor-pointer"
+        >
+          {allOpen ? <ChevronsDownUp size={17} /> : <ChevronsUpDown size={17} />}
+        </button>
+      </div>
+    );
+  };
+
+  const filterMeals = (meals: Meal[], filter: string) =>
+    filter === "ALL" ? meals : meals.filter((m) => m.mealType === filter || m.id === filter);
+
+  const isWide = activeTab === "SPESA";
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#fafaf9] dark:bg-[#121215] text-stone-900 dark:text-stone-100 transition-colors">
-      {/* Header Sticky con gestione tema e utente */}
+    <div className="min-h-dvh flex flex-col">
+      <AppSidebar
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        hasPlan={!!plan}
+        planTitle={plan?.title}
+        unpurchasedCount={unpurchasedCount}
+        rulesWarnings={rulesWarnings}
+        isOnline={isOnline}
+        syncStatus={syncStatus}
+        currentUserName={currentUser.name}
+        isDark={isDark}
+        isStandalone={isStandalone}
+        onToggleTheme={toggleTheme}
+        onOpenPlan={() => setIsPlanOpen(true)}
+        onOpenImport={() => setIsImportJsonOpen(true)}
+        onOpenAccount={() => setIsAccountOpen(true)}
+        onOpenPrivacy={() => setIsPrivacyOpen(true)}
+        onOpenInstall={() => setIsInstallOpen(true)}
+        onLogout={handleLogout}
+      />
+
       <Header
         isOnline={isOnline}
         syncStatus={syncStatus}
-        onOpenPrivacy={() => setIsPrivacyOpen(true)}
+        planTitle={plan?.title}
+        onOpenPlan={() => setIsPlanOpen(true)}
         onOpenAccount={() => setIsAccountOpen(true)}
         onOpenInstall={() => setIsInstallOpen(true)}
         isStandalone={isStandalone}
-        onLogout={handleLogout}
         currentUserName={currentUser.name}
         isDark={isDark}
         onToggleTheme={toggleTheme}
       />
 
-      {/* Main Content Container con safe padding per bottom nav */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-4 py-2.5 sm:py-5 space-y-3 sm:space-y-5 pb-24 md:pb-12">
-        {/* Caso 3: Nessun piano presente per questo utente -> Schermata di avviso inserimento */}
-        {!plan ? (
-          <EmptyPlanState
-            userName={currentUser.name}
-            onOpenImport={() => setIsImportJsonOpen(true)}
-            onLoadSample={loadSamplePlan}
-          />
-        ) : (
-          <>
-            {/* Banner Titolo Piano Attivo: Ultra-compatto su Mobile con opzione dettagli a comparsa */}
-            <DietBanner
-              plan={plan}
+      <main className="flex-1 md:pl-[248px] lg:pl-[264px]">
+        <div
+          className={`mx-auto w-full px-4 md:px-8 lg:px-12 pt-5 md:pt-10 pb-32 md:pb-16 ${
+            isWide ? "max-w-5xl" : "max-w-3xl"
+          }`}
+        >
+          {!plan ? (
+            <EmptyPlanState
+              userName={currentUser.name}
               onOpenImport={() => setIsImportJsonOpen(true)}
-              onOpenRules={() => setActiveTab("REGOLE")}
-              onRemovePlan={removePlan}
+              onLoadSample={loadSamplePlan}
             />
+          ) : (
+            <div key={activeTab} className="view-enter space-y-5 md:space-y-6">
+              <header>
+                <h1 className="font-display font-bold text-[32px] md:text-[44px] leading-[1.05] text-ink text-balance">
+                  {pageHeader.title}
+                </h1>
+                <p className="text-[15px] md:text-[16px] text-ink-2 mt-1.5">{pageHeader.subtitle}</p>
+              </header>
 
-            {/* Tab Navigation per Desktop (su smartphone è attiva la dock bar in basso) */}
-            <div className="hidden md:flex items-center bg-stone-200/70 dark:bg-[#1c1c20] p-1.5 rounded-2xl gap-1">
-              <button
-                onClick={() => setActiveTab("OGGI")}
-                className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  activeTab === "OGGI"
-                    ? "bg-white dark:bg-[#2b2b32] text-[#F7931E] shadow-sm"
-                    : "text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200"
-                }`}
-              >
-                <Clock size={16} />
-                <span>Oggi</span>
-              </button>
+              {/* OGGI */}
+              {activeTab === "OGGI" && (
+                <>
+                  {mealToolbar({
+                    meals: todayMealsList,
+                    day: todayKey,
+                    filter: todayMealFilter,
+                    setFilter: setTodayMealFilter,
+                    defaultOpen: (m) => !isTodayMealPast(m.id),
+                    })}
+                  {(() => {
+                    // Il prossimo pasto va in cima; quelli già passati scendono in fondo.
+                    const visible = filterMeals(todayMealsList, todayMealFilter);
+                    const upcoming = visible.filter((m) => !isTodayMealPast(m.id));
+                    const past = visible.filter((m) => isTodayMealPast(m.id));
+                    const render = (meal: Meal) =>
+                      renderMeal(meal, todayKey, todayLabel, {
+                        isNext: meal.id === nextMealId,
+                        isPast: isTodayMealPast(meal.id),
+                      });
+                    return (
+                      <>
+                        {upcoming.length > 0 && <div className="space-y-3">{upcoming.map(render)}</div>}
+                        {past.length > 0 && (
+                          <section className="space-y-3">
+                            <h2 className="text-[14px] font-semibold text-ink-2 pt-2">Già passati oggi</h2>
+                            {past.map(render)}
+                          </section>
+                        )}
+                      </>
+                    );
+                  })()}
+                </>
+              )}
 
-              <button
-                onClick={() => setActiveTab("SETTIMANA")}
-                className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  activeTab === "SETTIMANA"
-                    ? "bg-white dark:bg-[#2b2b32] text-[#F7931E] shadow-sm"
-                    : "text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200"
-                }`}
-              >
-                <Calendar size={16} />
-                <span>Settimana</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab("SPESA")}
-                className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  activeTab === "SPESA"
-                    ? "bg-white dark:bg-[#2b2b32] text-[#F7931E] shadow-sm"
-                    : "text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200"
-                }`}
-              >
-                <ShoppingBag size={16} />
-                <span>Lista Spesa</span>
-                {unpurchasedCount > 0 && (
-                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-orange-100 dark:bg-orange-950/80 text-orange-600 dark:text-orange-400">
-                    {unpurchasedCount}
-                  </span>
-                )}
-              </button>
-
-              <button
-                onClick={() => setActiveTab("REGOLE")}
-                className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  activeTab === "REGOLE"
-                    ? "bg-white dark:bg-[#2b2b32] text-[#F7931E] shadow-sm"
-                    : "text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200"
-                }`}
-              >
-                <ClipboardList size={16} />
-                <span>Regole ({plan.rules?.length || 0})</span>
-              </button>
-            </div>
-
-            {/* TAB 1: PRIORITÀ OGGI */}
-            {activeTab === "OGGI" && (() => {
-              const todayMeals = todayDayPlan?.meals || [];
-              const todayMealKeys = todayMeals.map((m) => `${todayKey}_${m.id}`);
-              const areAllTodayExpanded = todayMeals.length > 0 && todayMeals.every((m) => isMealExpanded(`${todayKey}_${m.id}`, !isTodayMealPast(m.id)));
-              const filteredTodayMeals = todayMealFilter === "ALL"
-                ? todayMeals
-                : todayMeals.filter((m) => m.mealType === todayMealFilter || m.id === todayMealFilter);
-
-              return (
-                <div className="space-y-3 sm:space-y-4 animate-fade-in">
-                  {/* Intestazione Sezione & Filtri Pasto Rapidi */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <h3 className="text-base sm:text-lg font-black text-stone-900 dark:text-stone-100 flex items-center gap-1.5 truncate">
-                          <span>Menu di Oggi</span>
-                          <span className="text-xs font-bold text-[#ea580c] dark:text-orange-400">({todayLabel})</span>
-                        </h3>
-                        <span className="hidden sm:inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 shrink-0">
-                          In tempo reale
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setAllMealsExpanded(todayMealKeys, !areAllTodayExpanded)}
-                          className="text-[11px] sm:text-xs font-bold text-stone-600 dark:text-stone-300 hover:text-[#ea580c] flex items-center gap-1 px-2.5 py-1 rounded-xl bg-stone-100 dark:bg-stone-800/80 border border-stone-200/60 dark:border-stone-800 cursor-pointer active:scale-95"
-                          title={areAllTodayExpanded ? "Riduci tutte le schede dei pasti" : "Espandi tutte le schede dei pasti"}
-                        >
-                          {areAllTodayExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                          <span>{areAllTodayExpanded ? "Comprimi tutti" : "Espandi tutti"}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedDay(todayKey);
-                            setActiveTab("SETTIMANA");
-                          }}
-                          className="hidden sm:flex text-xs font-semibold text-[#F7931E] hover:underline items-center gap-1 cursor-pointer"
-                        >
-                          <span>Vedi settimana</span> <ArrowRight size={13} />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Filtri Rapidi Pasti (Pillole orizzontali) */}
-                    {todayMeals.length > 1 && (
-                      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-                        <button
-                          type="button"
-                          onClick={() => setTodayMealFilter("ALL")}
-                          className={`px-2.5 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer active:scale-95 ${
-                            todayMealFilter === "ALL"
-                              ? "bg-[#F7931E] text-white shadow-xs"
-                              : "bg-white dark:bg-[#1a1a1e] text-stone-600 dark:text-stone-400 border border-stone-200/80 dark:border-stone-800 hover:bg-stone-50"
-                          }`}
-                        >
-                          Tutti ({todayMeals.length})
-                        </button>
-                        {todayMeals.map((meal) => {
-                          const isSelected = todayMealFilter === meal.mealType || todayMealFilter === meal.id;
-                          return (
-                            <button
-                              key={meal.id}
-                              type="button"
-                              onClick={() => {
-                                const nextFilter = isSelected ? "ALL" : meal.mealType;
-                                setTodayMealFilter(nextFilter);
-                                setExpandedMeals((prev) => ({ ...prev, [`${todayKey}_${meal.id}`]: true }));
-                              }}
-                              className={`px-2.5 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer active:scale-95 ${
-                                isSelected
-                                  ? "bg-[#F7931E] text-white shadow-xs font-bold"
-                                  : "bg-white dark:bg-[#1a1a1e] text-stone-600 dark:text-stone-400 border border-stone-200/80 dark:border-stone-800 hover:bg-stone-50"
-                              }`}
-                            >
-                              <span>{meal.name}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
+              {/* SETTIMANA */}
+              {activeTab === "SETTIMANA" && (
+                <>
+                  <DaySelector selectedDay={selectedDay} onSelectDay={setSelectedDay} currentDay={todayKey} />
+                  <div className="flex items-baseline justify-between gap-3 pt-1">
+                    <h2 className="font-display font-bold text-[22px] md:text-[26px]">
+                      {capitalize(longDate.format(getDateOfWeekDay(selectedDay, now)))}
+                    </h2>
+                    {selectedDay !== todayKey && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDay(todayKey)}
+                        className="text-[14px] font-semibold text-leaf-ink hover:underline underline-offset-4 cursor-pointer"
+                      >
+                        Torna a oggi
+                      </button>
                     )}
                   </div>
-
-                  {/* Pasti di Oggi */}
-                  <div className="space-y-2.5 sm:space-y-3">
-                    {filteredTodayMeals.map((meal) => {
-                      const mealKey = `${todayKey}_${meal.id}`;
-                      return (
-                        <MealCard
-                          key={meal.id}
-                          meal={meal}
-                          dayOfWeek={todayKey}
-                          dayLabel={todayLabel}
-                          isNext={meal.id === nextMealId}
-                          selection={selections[`${todayKey}_${meal.mealType}`]}
-                          addFixedVegetables={addFixedVegetables}
-                          fixedVegetableGrams={fixedVegetableGrams}
-                          onSelectOption={(optId) => setOption(todayKey, meal.mealType, optId)}
-                          onToggleFreeMeal={() => toggleFreeMeal(todayKey, meal.mealType)}
-                          onAddCustomOption={(data) => addCustomOption(todayKey, meal.mealType, data)}
-                          onRemoveCustomOption={(optId) => removeCustomOption(todayKey, meal.mealType, optId)}
-                          isExpanded={isMealExpanded(mealKey, !isTodayMealPast(meal.id))}
-                          onToggleExpand={() => toggleMealExpanded(mealKey, !isTodayMealPast(meal.id))}
-                        />
-                      );
+                  {mealToolbar({
+                    meals: activeDayPlan?.meals ?? [],
+                    day: selectedDay,
+                    filter: weekMealFilter,
+                    setFilter: setWeekMealFilter,
+                    defaultOpen: () => true,
                     })}
+                  <div key={selectedDay} className="view-enter space-y-3">
+                    {filterMeals(activeDayPlan?.meals ?? [], weekMealFilter).map((meal) =>
+                      renderMeal(meal, selectedDay, selectedDayLabel, {
+                        isNext: selectedDay === todayKey && meal.id === nextMealId,
+                        isPast: false,
+                      })
+                    )}
                   </div>
-                </div>
-              );
-            })()}
+                </>
+              )}
 
-            {/* TAB 2: MENU DELLA SETTIMANA */}
-            {activeTab === "SETTIMANA" && (() => {
-              const weekMeals = activeDayPlan?.meals || [];
-              const weekMealKeys = weekMeals.map((m) => `${selectedDay}_${m.id}`);
-              const areAllWeekExpanded = weekMeals.length > 0 && weekMeals.every((m) => isMealExpanded(`${selectedDay}_${m.id}`, true));
-              const filteredWeekMeals = weekMealFilter === "ALL"
-                ? weekMeals
-                : weekMeals.filter((m) => m.mealType === weekMealFilter || m.id === weekMealFilter);
-
-              return (
-                <div className="space-y-3 sm:space-y-4 animate-fade-in">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2">
-                    <h3 className="text-base sm:text-lg font-black text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
-                      <span>Menu:</span>
-                      <span className="text-[#ea580c] dark:text-orange-400">{selectedDayLabel}</span>
-                    </h3>
-                    <p className="text-xs text-stone-500 dark:text-stone-400 hidden sm:block">
-                      Pianifica i pasti per ciascun giorno scegliendo tra le opzioni o impostando pasti liberi.
-                    </p>
-                  </div>
-
-                  {/* Selettore Giorno */}
-                  <DaySelector selectedDay={selectedDay} onSelectDay={setSelectedDay} currentDay={todayKey} />
-
-                  {/* Barra Filtri Pasto Rapidi & Azione Comprimi/Espandi */}
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
-                    {weekMeals.length > 1 ? (
-                      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1 min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => setWeekMealFilter("ALL")}
-                          className={`px-2.5 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer active:scale-95 ${
-                            weekMealFilter === "ALL"
-                              ? "bg-[#F7931E] text-white shadow-xs"
-                              : "bg-white dark:bg-[#1a1a1e] text-stone-600 dark:text-stone-400 border border-stone-200/80 dark:border-stone-800 hover:bg-stone-50"
-                          }`}
-                        >
-                          Tutti ({weekMeals.length})
-                        </button>
-                        {weekMeals.map((meal) => {
-                          const isSelected = weekMealFilter === meal.mealType || weekMealFilter === meal.id;
-                          return (
-                            <button
-                              key={meal.id}
-                              type="button"
-                              onClick={() => {
-                                const nextFilter = isSelected ? "ALL" : meal.mealType;
-                                setWeekMealFilter(nextFilter);
-                                setExpandedMeals((prev) => ({ ...prev, [`${selectedDay}_${meal.id}`]: true }));
-                              }}
-                              className={`px-2.5 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer active:scale-95 ${
-                                isSelected
-                                  ? "bg-[#F7931E] text-white shadow-xs font-bold"
-                                  : "bg-white dark:bg-[#1a1a1e] text-stone-600 dark:text-stone-400 border border-stone-200/80 dark:border-stone-800 hover:bg-stone-50"
-                              }`}
-                            >
-                              <span>{meal.name}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : <div />}
-
-                    <button
-                      type="button"
-                      onClick={() => setAllMealsExpanded(weekMealKeys, !areAllWeekExpanded)}
-                      className="text-[11px] sm:text-xs font-bold text-stone-600 dark:text-stone-300 hover:text-[#ea580c] flex items-center gap-1 px-2.5 py-1 rounded-xl bg-stone-100 dark:bg-stone-800/80 border border-stone-200/60 dark:border-stone-800 shrink-0 cursor-pointer active:scale-95"
-                      title={areAllWeekExpanded ? "Riduci tutte le schede" : "Espandi tutte le schede"}
-                    >
-                      {areAllWeekExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                      <span>{areAllWeekExpanded ? "Comprimi" : "Espandi"}</span>
-                    </button>
-                  </div>
-
-                  {/* Pasti del Giorno Selezionato */}
-                  <div className="space-y-2.5 sm:space-y-3 pt-0.5">
-                    {filteredWeekMeals.map((meal) => {
-                      const mealKey = `${selectedDay}_${meal.id}`;
-                      return (
-                        <MealCard
-                          key={meal.id}
-                          meal={meal}
-                          dayOfWeek={selectedDay}
-                          dayLabel={selectedDayLabel}
-                          isNext={selectedDay === todayKey && meal.id === nextMealId}
-                          selection={selections[`${selectedDay}_${meal.mealType}`]}
-                          addFixedVegetables={addFixedVegetables}
-                          fixedVegetableGrams={fixedVegetableGrams}
-                          onSelectOption={(optId) => setOption(selectedDay, meal.mealType, optId)}
-                          onToggleFreeMeal={() => toggleFreeMeal(selectedDay, meal.mealType)}
-                          onAddCustomOption={(data) => addCustomOption(selectedDay, meal.mealType, data)}
-                          onRemoveCustomOption={(optId) => removeCustomOption(selectedDay, meal.mealType, optId)}
-                          isExpanded={isMealExpanded(mealKey, true)}
-                          onToggleExpand={() => toggleMealExpanded(mealKey, true)}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* TAB 3: LISTA DELLA SPESA CALCOLATA */}
-            {activeTab === "SPESA" && (
-              <div className="space-y-3 sm:space-y-4 animate-fade-in">
-                <div>
-                  <h3 className="text-base sm:text-lg font-black text-stone-900 dark:text-stone-100">
-                    Lista della Spesa di {currentUser.name}
-                  </h3>
-                  <p className="text-xs text-stone-500 dark:text-stone-400 hidden sm:block">
-                    Calcolata esattamente sulle opzioni scelte, raggruppata per reparto con conversione automatica in kg/l.
-                  </p>
-                </div>
-
+              {/* SPESA */}
+              {activeTab === "SPESA" && (
                 <ShoppingListView
                   plan={plan}
                   selections={selections}
@@ -502,89 +421,13 @@ export function DietApp({
                   onToggleDay={toggleShoppingDay}
                   onSetSelectedDays={setSelectedShoppingDays}
                 />
-              </div>
-            )}
+              )}
 
-            {/* TAB 4: REGOLE DEL PIANO */}
-            {activeTab === "REGOLE" && (
-              <div className="space-y-3 sm:space-y-4 animate-fade-in">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-base sm:text-lg font-black text-stone-900 dark:text-stone-100">
-                      Regole del Nutrizionista
-                    </h3>
-                    <p className="text-xs text-stone-500 dark:text-stone-400 hidden sm:block">
-                      Queste regole definiscono le frequenze settimanali consigliate dal nutrizionista.
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setActiveTab("OGGI")}
-                    className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 cursor-pointer"
-                  >
-                    Torna a Oggi
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {validateDietRules(plan, selections).map((res) => {
-                    const rule = plan.rules.find((r) => r.id === res.ruleId);
-                    const isPassed = res.passed;
-
-                    return (
-                      <div
-                        key={res.ruleId}
-                        className={`p-4 rounded-2xl border shadow-sm space-y-2 transition-all ${
-                          isPassed
-                            ? "bg-white dark:bg-[#1a1a1e] border-stone-200 dark:border-stone-800"
-                            : "bg-amber-50/70 dark:bg-amber-950/20 border-amber-300 dark:border-amber-900/60"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#ea580c] dark:text-orange-400">
-                            {res.category || res.type}
-                          </span>
-                          <span
-                            className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
-                              isPassed
-                                ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400"
-                                : "bg-amber-200 dark:bg-amber-900/70 text-amber-800 dark:text-amber-200"
-                            }`}
-                          >
-                            {isPassed ? "Rispettata" : "Attenzione"}
-                          </span>
-                        </div>
-
-                        <p className="text-xs sm:text-sm font-semibold text-stone-800 dark:text-stone-200">
-                          {rule?.description || res.message}
-                        </p>
-
-                        <div className="text-xs text-stone-600 dark:text-stone-400 pt-1 border-t border-stone-100 dark:border-stone-850">
-                          {res.message}
-                        </div>
-
-                        {rule?.exceptions && rule.exceptions.length > 0 && (
-                          <div className="text-[11px] text-stone-400 dark:text-stone-500">
-                            Eccezioni ammesse: {rule.exceptions.join(", ")}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Note Generali */}
-                {plan.notes && (
-                  <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 text-xs sm:text-sm text-amber-900 dark:text-amber-300 space-y-1">
-                    <span className="font-bold flex items-center gap-1.5">
-                      <Info size={15} /> Note del nutrizionista:
-                    </span>
-                    <p className="leading-relaxed">{plan.notes}</p>
-                  </div>
-                )}
-              </div>
-            )}
-          </>
-        )}
+              {/* REGOLE */}
+              {activeTab === "REGOLE" && <RulesView plan={plan} selections={selections} results={ruleResults} />}
+            </div>
+          )}
+        </div>
       </main>
 
       {/* Modali */}
@@ -597,11 +440,18 @@ export function DietApp({
         }}
       />
 
-      <PrivacyModal
-        isOpen={isPrivacyOpen}
-        onClose={() => setIsPrivacyOpen(false)}
-        onDeleteAllData={handleDeleteAllData}
-      />
+      {plan && (
+        <PlanSheet
+          isOpen={isPlanOpen}
+          onClose={() => setIsPlanOpen(false)}
+          plan={plan}
+          onOpenImport={() => setIsImportJsonOpen(true)}
+          onOpenRules={() => setActiveTab("REGOLE")}
+          onRemovePlan={removePlan}
+        />
+      )}
+
+      <PrivacyModal isOpen={isPrivacyOpen} onClose={() => setIsPrivacyOpen(false)} onDeleteAllData={handleDeleteAccount} />
 
       <AccountModal
         isOpen={isAccountOpen}
@@ -611,7 +461,8 @@ export function DietApp({
         onDeleteAccount={handleDeleteAccount}
         onResetPlan={removePlan}
         hasActivePlan={!!plan}
-        onOpenInstall={() => setIsInstallOpen(true)}
+        onOpenInstall={isStandalone ? undefined : () => setIsInstallOpen(true)}
+        onOpenPrivacy={() => setIsPrivacyOpen(true)}
       />
 
       <InstallAppModal
@@ -622,14 +473,12 @@ export function DietApp({
         onNativeInstall={triggerInstall}
       />
 
-      {/* Dock Bar di Navigazione Mobile PWA (Smartphone) */}
       {plan && (
         <MobileBottomNav
           activeTab={activeTab}
-          onTabChange={(t) => setActiveTab(t)}
-          todayShortLabel={DAYS_INFO.find((d) => d.key === todayKey)?.short || "Oggi"}
+          onTabChange={setActiveTab}
           unpurchasedCount={unpurchasedCount}
-          rulesCount={plan.rules?.length || 0}
+          rulesWarnings={rulesWarnings}
         />
       )}
     </div>
