@@ -93,6 +93,36 @@ describe("Client Authentication & Data Isolation", () => {
     expect(fetchMock.mock.calls[1][0]).toBe("/api/auth/logout");
   });
 
+  it("completes on the server a logout made offline, instead of logging back in", async () => {
+    storage.setItem("diet_current_user", JSON.stringify(USER));
+    fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+    await logoutUser(USER.id);
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { success: true }));
+    expect(await refreshSession()).toBeNull();
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/auth/logout");
+
+    // Completato: la volta dopo si torna a interrogare la sessione
+    fetchMock.mockResolvedValueOnce(jsonResponse(401, { success: false }));
+    await refreshSession();
+    expect(fetchMock.mock.calls[2][0]).toBe("/api/auth/me");
+  });
+
+  it("on logout removes diet data only when it is already on the server", async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200, { success: true }));
+    const setup = (dirtySince: number | null) => {
+      storage.setItem("diet_plan_u1", "{}");
+      storage.setItem("diet_sync_meta_u1", JSON.stringify({ lastSyncedAt: "2026-12-01T00:00:00Z", dirtySince }));
+    };
+    setup(123);
+    await logoutUser(USER.id);
+    expect(storage.getItem("diet_plan_u1")).toBe("{}");
+
+    setup(null);
+    await logoutUser(USER.id);
+    expect(storage.getItem("diet_plan_u1")).toBeNull();
+  });
+
   it("refreshSession clears cache on 401 but keeps it when offline", async () => {
     storage.setItem("diet_current_user", JSON.stringify(USER));
 

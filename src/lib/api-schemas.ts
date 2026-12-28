@@ -3,9 +3,13 @@ import { DayOfWeekSchema } from "@/lib/plan-schema";
 
 export const PASSWORD_MIN_LENGTH = 8;
 
+/** bcrypt ignora tutto ciò che supera i 72 byte. */
+export const PASSWORD_MAX_BYTES = 72;
+
+// Gli spazi ai bordi vengono tolti PRIMA di controllare la lunghezza.
 export const LoginSchema = z.object({
   emailOrName: z.string().trim().min(1).max(254),
-  password: z.string().min(1).max(200),
+  password: z.string().max(1000).trim().min(1),
 });
 
 export const RegisterSchema = z.object({
@@ -13,8 +17,9 @@ export const RegisterSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email("Inserisci un indirizzo email valido.")),
   password: z
     .string()
+    .trim()
     .min(PASSWORD_MIN_LENGTH, `La password deve contenere almeno ${PASSWORD_MIN_LENGTH} caratteri.`)
-    .max(200, "Password troppo lunga."),
+    .refine((p) => new TextEncoder().encode(p).length <= PASSWORD_MAX_BYTES, "Password troppo lunga (massimo 72 caratteri)."),
 });
 
 /** Dimensione massima del payload di sync (1 MB). */

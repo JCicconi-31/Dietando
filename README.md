@@ -101,12 +101,12 @@ Su **Neon**, Prisma necessita di due stringhe di connessione:
 
 Esempio:
 ```env
-DATABASE_URL="postgresql://neondb_owner:PASSWORD@ep-tiny-mouse-b5l0ipc1-pooler.c-7.us-east-2.aws.neon.tech/neondb?sslmode=require"
-DIRECT_URL="postgresql://neondb_owner:PASSWORD@ep-tiny-mouse-b5l0ipc1.c-7.us-east-2.aws.neon.tech/neondb?sslmode=require"
-AUTH_SECRET="una-stringa-casuale-di-almeno-32-caratteri"
+DATABASE_URL="postgresql://neondb_owner:PASSWORD@ep-NOME-PROGETTO-pooler.REGIONE.aws.neon.tech/neondb?sslmode=require"
+DIRECT_URL="postgresql://neondb_owner:PASSWORD@ep-NOME-PROGETTO.REGIONE.aws.neon.tech/neondb?sslmode=require"
+AUTH_SECRET="" # generalo con il comando qui sotto
 ```
 
-`AUTH_SECRET` firma i cookie di sessione ed è **obbligatorio in produzione** (minimo 32 caratteri, altrimenti login e API restituiscono errore). Generane uno con:
+`AUTH_SECRET` firma i cookie di sessione ed è **obbligatorio in produzione** (minimo 32 caratteri e diverso dai valori di esempio, altrimenti login e API restituiscono errore). Generane uno con:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"

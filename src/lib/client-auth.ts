@@ -1,6 +1,7 @@
 "use client";
 
-import { getStorageKeys } from "@/lib/client-store";
+import { getStorageKeys, loadSyncMeta } from "@/lib/client-store";
+import { EXPECTED_USER_HEADER } from "@/types/diet";
 
 export interface AuthUser {
   id: string;
@@ -20,6 +21,9 @@ export interface AuthResult {
  * l'app offline con i dati locali: nessuna password o hash viene salvato sul dispositivo.
  */
 const CURRENT_USER_KEY = "diet_current_user";
+
+/** Presente se il logout è avvenuto offline e il cookie va ancora invalidato sul server. */
+const PENDING_LOGOUT_KEY = "diet_pending_logout";
 
 // Chiavi delle versioni precedenti (contenevano hash delle password): vanno eliminate.
 const LEGACY_KEYS = ["diet_registered_users", "diet_current_user_id"];
@@ -69,11 +73,16 @@ export function getCurrentAuthUser(): AuthUser | null {
 
 /**
  * Verifica la sessione col server.
+ * - logout fatto offline e non ancora completato → lo completa e restituisce null
  * - sessione valida → aggiorna la cache e restituisce l'utente
  * - sessione scaduta/assente (401) → svuota la cache e restituisce null
  * - rete non disponibile → restituisce l'utente in cache (modalità offline)
  */
 export async function refreshSession(): Promise<AuthUser | null> {
+  if (storage()?.getItem(PENDING_LOGOUT_KEY)) {
+    await logoutOnServer();
+    return null;
+  }
   try {
     const res = await fetch("/api/auth/me", { cache: "no-store" });
     if (res.status === 401) {
@@ -101,6 +110,7 @@ async function postAuth(url: string, payload: Record<string, string>): Promise<A
     const body = await res.json().catch(() => ({}));
     if (res.ok && body.success && isAuthUser(body.user)) {
       purgeLegacyAuthData();
+      storage()?.removeItem(PENDING_LOGOUT_KEY);
       cacheUser(body.user);
       return { success: true, user: body.user };
     }
@@ -124,13 +134,30 @@ export async function registerUser(name: string, email: string, password: string
   return postAuth("/api/auth/register", { name: name.trim(), email: email.trim(), password });
 }
 
-export async function logoutUser(): Promise<void> {
-  cacheUser(null);
+async function logoutOnServer(): Promise<void> {
   try {
-    await fetch("/api/auth/logout", { method: "POST" });
+    const res = await fetch("/api/auth/logout", { method: "POST" });
+    if (res.ok) storage()?.removeItem(PENDING_LOGOUT_KEY);
   } catch {
-    // offline: il cookie resterà finché non scade, ma l'app locale è già disconnessa
+    // offline: il segnalibro resta e refreshSession riproverà
   }
+}
+
+/**
+ * Esce dall'account. I dati della dieta vengono tolti dal dispositivo solo se sono
+ * già tutti sul server: le modifiche non ancora inviate restano per il prossimo accesso.
+ */
+export async function logoutUser(userId?: string): Promise<void> {
+  cacheUser(null);
+  const s = storage();
+  if (s) {
+    s.setItem(PENDING_LOGOUT_KEY, "1");
+    if (userId) {
+      const meta = loadSyncMeta(s, userId);
+      if (meta.lastSyncedAt && meta.dirtySince === null) clearLocalUserData(userId);
+    }
+  }
+  await logoutOnServer();
 }
 
 /** Cancella tutti i dati dell'utente salvati su questo dispositivo. */
@@ -147,7 +174,10 @@ export function clearLocalUserData(userId: string) {
  */
 export async function deleteUserAccount(userId: string): Promise<{ success: boolean; error?: string }> {
   try {
-    const res = await fetch("/api/auth/account", { method: "DELETE" });
+    const res = await fetch("/api/auth/account", {
+      method: "DELETE",
+      headers: { [EXPECTED_USER_HEADER]: userId },
+    });
     const body = await res.json().catch(() => ({}));
     if (!res.ok || !body.success) {
       return { success: false, error: body.error || "Impossibile eliminare l'account. Riprova." };

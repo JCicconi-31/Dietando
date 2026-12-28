@@ -18,10 +18,12 @@ vi.mock("next/headers", () => ({
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
-import { GET, POST } from "./route";
+import { GET as getRoute, POST } from "./route";
 import { createSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth";
 
 const login = (userId: string) => cookieJar.set(SESSION_COOKIE_NAME, createSessionToken(userId));
+
+const GET = (headers?: HeadersInit) => getRoute(new Request("http://localhost/api/diet/data", { headers }));
 
 const post = (body: unknown) =>
   POST(new Request("http://localhost/api/diet/data", { method: "POST", body: JSON.stringify(body) }));
@@ -66,6 +68,18 @@ describe("/api/diet/data authorization", () => {
     login("alice");
     await GET();
     expect(prismaMock.userDietData.findUnique).toHaveBeenCalledWith({ where: { userId: "alice" } });
+  });
+
+  it("blocks a tab opened by another user from touching this session's data", async () => {
+    login("alice");
+    expect((await GET({ "x-diet-user": "bob" })).status).toBe(409);
+    expect(prismaMock.userDietData.findUnique).not.toHaveBeenCalled();
+    expect((await GET({ "x-diet-user": "alice" })).status).toBe(200);
+  });
+
+  it("rejects payloads over the limit in bytes, not characters", async () => {
+    login("alice");
+    expect((await post({ plan: { title: "x", days: [], notes: "€".repeat(400_000) } })).status).toBe(413);
   });
 
   it("rejects malformed payloads", async () => {

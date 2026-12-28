@@ -18,11 +18,18 @@ const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 giorni
 
 const DEV_FALLBACK_SECRET = "dev-only-insecure-secret-change-me";
 
+// Valori di esempio pubblicati nel repository: chi li conosce può firmare sessioni false.
+const PUBLIC_SECRETS = new Set([
+  DEV_FALLBACK_SECRET,
+  "your-generated-secret-at-least-32-characters",
+  "una-stringa-casuale-di-almeno-32-caratteri",
+]);
+
 function getSecret(): string {
   const secret = process.env.AUTH_SECRET;
-  if (secret && secret.length >= 32) return secret;
+  if (secret && secret.length >= 32 && !PUBLIC_SECRETS.has(secret)) return secret;
   if (process.env.NODE_ENV === "production") {
-    throw new Error("AUTH_SECRET mancante o troppo corto (minimo 32 caratteri).");
+    throw new Error("AUTH_SECRET mancante, troppo corto (minimo 32 caratteri) o uguale a un valore di esempio.");
   }
   return DEV_FALLBACK_SECRET;
 }

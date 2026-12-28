@@ -3,6 +3,13 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { DietDataSchema, MAX_DIET_PAYLOAD_BYTES } from "@/lib/api-schemas";
+import {
+  crossSiteResponse,
+  isCrossSiteRequest,
+  isSessionMismatch,
+  readBodyLimited,
+  sessionMismatchResponse,
+} from "@/lib/request-guard";
 
 const unauthorized = () =>
   NextResponse.json({ success: false, error: "Non autenticato." }, { status: 401 });
@@ -16,12 +23,13 @@ function safeParse(str: string | null) {
   }
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   // Fuori dal try: con Cache Components il prerendering si interrompe qui.
   await cookies();
   try {
     const user = await getSessionUser();
     if (!user) return unauthorized();
+    if (isSessionMismatch(req, user.id)) return sessionMismatchResponse();
 
     const dietData = await prisma.userDietData.findUnique({ where: { userId: user.id } });
     if (!dietData) {
@@ -45,12 +53,14 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  if (isCrossSiteRequest(req)) return crossSiteResponse();
   try {
     const user = await getSessionUser();
     if (!user) return unauthorized();
+    if (isSessionMismatch(req, user.id)) return sessionMismatchResponse();
 
-    const raw = await req.text();
-    if (raw.length > MAX_DIET_PAYLOAD_BYTES) {
+    const raw = await readBodyLimited(req, MAX_DIET_PAYLOAD_BYTES);
+    if (raw === null) {
       return NextResponse.json({ success: false, error: "Dati troppo grandi." }, { status: 413 });
     }
 

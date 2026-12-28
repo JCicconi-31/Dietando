@@ -1,10 +1,18 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { prisma } from "@/lib/prisma";
+import { escapeLike, prisma } from "@/lib/prisma";
 import { setSessionCookie } from "@/lib/auth";
 import { LoginSchema } from "@/lib/api-schemas";
 import { checkRateLimit, getClientIp, resetRateLimit } from "@/lib/rate-limit";
+import { crossSiteResponse, isCrossSiteRequest, readAuthJson } from "@/lib/request-guard";
+
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_PER_IP_AND_LOGIN = 10;
+/** Contro chi prova poche password su tanti account. */
+const MAX_PER_IP = 60;
+/** Contro chi attacca un solo account da tanti indirizzi. */
+const MAX_PER_ACCOUNT = 50;
 
 const INVALID_CREDENTIALS = "Credenziali non valide. Controlla email/nome utente e password.";
 
@@ -15,9 +23,16 @@ function getDummyHash() {
   return dummyHashPromise;
 }
 
+const tooManyAttempts = (retryAfterSeconds: number) =>
+  NextResponse.json(
+    { success: false, error: "Troppi tentativi. Riprova tra qualche minuto." },
+    { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
+  );
+
 export async function POST(req: Request) {
+  if (isCrossSiteRequest(req)) return crossSiteResponse();
   try {
-    const parsed = LoginSchema.safeParse(await req.json().catch(() => null));
+    const parsed = LoginSchema.safeParse(await readAuthJson(req));
     if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: "Inserisci sia email/nome utente che la password." },
@@ -25,24 +40,30 @@ export async function POST(req: Request) {
       );
     }
     const query = parsed.data.emailOrName;
-    const password = parsed.data.password.trim();
+    const password = parsed.data.password;
 
-    const rateKey = `login:${getClientIp(req)}:${query.toLowerCase()}`;
-    const limit = checkRateLimit(rateKey, 10, 15 * 60 * 1000);
-    if (!limit.allowed) {
-      return NextResponse.json(
-        { success: false, error: "Troppi tentativi. Riprova tra qualche minuto." },
-        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } }
-      );
-    }
+    const ip = getClientIp(req);
+    const ipLimit = checkRateLimit(`login-ip:${ip}`, MAX_PER_IP, WINDOW_MS);
+    if (!ipLimit.allowed) return tooManyAttempts(ipLimit.retryAfterSeconds);
+
+    const rateKey = `login:${ip}:${query.toLowerCase()}`;
+    const limit = checkRateLimit(rateKey, MAX_PER_IP_AND_LOGIN, WINDOW_MS);
+    if (!limit.allowed) return tooManyAttempts(limit.retryAfterSeconds);
 
     // L'email ha la precedenza sul nome utente (il nome non è univoco a livello DB).
+    const pattern = escapeLike(query);
     const user =
-      (await prisma.user.findFirst({ where: { email: { equals: query, mode: "insensitive" } } })) ??
+      (await prisma.user.findFirst({ where: { email: { equals: pattern, mode: "insensitive" } } })) ??
       (await prisma.user.findFirst({
-        where: { name: { equals: query, mode: "insensitive" } },
+        where: { name: { equals: pattern, mode: "insensitive" } },
         orderBy: { createdAt: "asc" },
       }));
+
+    const accountKey = user ? `login-user:${user.id}` : null;
+    if (accountKey) {
+      const accountLimit = checkRateLimit(accountKey, MAX_PER_ACCOUNT, WINDOW_MS);
+      if (!accountLimit.allowed) return tooManyAttempts(accountLimit.retryAfterSeconds);
+    }
 
     let isMatch = false;
 
@@ -73,6 +94,7 @@ export async function POST(req: Request) {
     }
 
     resetRateLimit(rateKey);
+    if (accountKey) resetRateLimit(accountKey);
     await setSessionCookie(user.id);
 
     return NextResponse.json({
