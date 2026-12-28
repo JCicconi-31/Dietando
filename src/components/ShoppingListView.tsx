@@ -302,7 +302,7 @@ export function ShoppingListView({
               <button
                 type="button"
                 onClick={handleCopyList}
-                disabled={activeDays.length === 0 || totalItems === 0}
+                disabled={activeDays.length === 0 || purchasedCount === totalItems}
                 className={`${btn.primary} ${copied ? "!bg-leaf-ink !text-surface" : ""}`}
               >
                 {copied ? <Check size={17} strokeWidth={2.6} className="pop" /> : <Copy size={17} />}

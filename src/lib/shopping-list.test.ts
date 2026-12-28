@@ -219,6 +219,21 @@ describe("Shopping List Aggregator Logic", () => {
     expect(text).toContain("Yogurt greco 0%");
   });
 
+  it("copies only the items still missing, skipping empty departments", () => {
+    const full = aggregateShoppingList(SAMPLE_PLAN, {});
+    const owned = full.find((g) => g.department === "Banco Frigo")!.items;
+    const purchasedItems = Object.fromEntries(
+      [...owned.map((i) => i.itemKey), "mela:::pezzi"].map((key) => [key, true])
+    );
+    const list = aggregateShoppingList(SAMPLE_PLAN, {}, { purchasedItems });
+    const text = formatShoppingListAsText(list, 1);
+
+    expect(text).not.toContain("Mela:");
+    expect(text).not.toContain("[BANCO FRIGO]");
+    expect(text).not.toContain("✅");
+    expect(text).toContain("[ORTOFRUTTA]");
+  });
+
   it("calculates next N days cyclically with getNextNDays", () => {
     expect(getNextNDays("LUNEDI", 3)).toEqual(["LUNEDI", "MARTEDI", "MERCOLEDI"]);
     expect(getNextNDays("SABATO", 3)).toEqual(["SABATO", "DOMENICA", "LUNEDI"]);

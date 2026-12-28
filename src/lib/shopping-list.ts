@@ -288,7 +288,8 @@ const DAY_SHORT_NAMES: Record<DayOfWeek, string> = {
 };
 
 /**
- * Genera il testo formattato da copiare negli appunti con il pulsante "Copia lista"
+ * Genera il testo formattato da copiare negli appunti con il pulsante "Copia lista".
+ * Contiene solo i prodotti ancora da comprare: quelli spuntati sono esclusi.
  */
 export function formatShoppingListAsText(
   groups: DepartmentShoppingGroup[],
@@ -308,12 +309,12 @@ export function formatShoppingListAsText(
   const lines: string[] = [`🛒 LISTA DELLA SPESA (${subtitle})`, ""];
 
   for (const group of groups) {
-    if (group.items.length === 0) continue;
+    const missing = group.items.filter((item) => !item.isPurchased);
+    if (missing.length === 0) continue;
 
     lines.push(`📦 [${group.department.toUpperCase()}]`);
-    for (const item of group.items) {
-      const check = item.isPurchased ? "✅" : "▫️";
-      lines.push(`  ${check} ${item.name}: ${item.displayAmount}`);
+    for (const item of missing) {
+      lines.push(`  ▫️ ${item.name}: ${item.displayAmount}`);
     }
     lines.push("");
   }

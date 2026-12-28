@@ -40,7 +40,7 @@ Requisiti funzionali e scelte architetturali sono stati tradotti in un'architett
   - **Raggruppamento per reparto:** Ortofrutta, Banco Frigo, Macelleria, Pescheria, Dispensa e Cereali, Condimenti, Surgelati.
   - **Aggiunta verdure fisse:** Opzione per aggiungere automaticamente una porzione fissa di verdure di stagione (+200g) a pranzo e cena.
   - **Caselle "Comprato":** Spunta gli ingredienti acquistati al supermercato (stato salvato anche offline!).
-  - **Copia Lista:** Copia la spesa formattata e ordinata per reparto negli appunti con un solo click.
+  - **Copia Lista:** Copia negli appunti solo i prodotti che mancano (non quelli già spuntati), formattati e ordinati per reparto, con un solo click.
 - ⚖️ **Validatore di Regole del Piano:** Controlla le frequenze settimanali (es. affettati max 3 volte, pesce almeno 3 volte, pasti liberi max 2) e mostra avvisi discreti senza mai bloccare l'utente.
 - 📄 **Importazione Piano tramite JSON & AI Prompt:** Nessuna spesa di crediti API! Carica il tuo piano nutrizionale tramite file `.json` generato gratuitamente tramite Claude o Gemini con il nostro prompt guidato e revisione obbligatoria prima del salvataggio.
 - 🔒 **Privacy Rigorosa:** Zero analytics o tracker di terze parti, isolamento completo per utente e pulsante per cancellare tutti i dati personali.
