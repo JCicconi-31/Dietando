@@ -88,8 +88,13 @@ function ClientRoot() {
   };
 
   const handleLogout = () => {
-    void logoutUser();
+    void logoutUser(currentUser?.id);
     setCurrentUser(null);
+  };
+
+  // Sessione scaduta → schermata di accesso; altro utente entrato in un'altra scheda → si passa a lui.
+  const handleSessionExpired = () => {
+    void refreshSession().then(setCurrentUser);
   };
 
   const handleDeleteAccount = async (): Promise<string | null> => {
@@ -129,7 +134,7 @@ function ClientRoot() {
       onToggleTheme={toggleTheme}
       onLogout={handleLogout}
       onDeleteAccount={handleDeleteAccount}
-      onSessionExpired={handleLogout}
+      onSessionExpired={handleSessionExpired}
       isStandalone={isStandalone}
       hasNativePrompt={hasNativePrompt}
       onNativeInstall={triggerInstall}

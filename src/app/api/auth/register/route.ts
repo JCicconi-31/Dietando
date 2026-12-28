@@ -1,11 +1,20 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
+import { escapeLike, prisma } from "@/lib/prisma";
 import { setSessionCookie } from "@/lib/auth";
 import { RegisterSchema } from "@/lib/api-schemas";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { crossSiteResponse, isCrossSiteRequest, readAuthJson } from "@/lib/request-guard";
+
+const alreadyExists = () =>
+  NextResponse.json(
+    { success: false, error: "Un account con questa email o questo nome utente esiste già." },
+    { status: 409 }
+  );
 
 export async function POST(req: Request) {
+  if (isCrossSiteRequest(req)) return crossSiteResponse();
   try {
     const limit = checkRateLimit(`register:${getClientIp(req)}`, 5, 60 * 60 * 1000);
     if (!limit.allowed) {
@@ -15,32 +24,26 @@ export async function POST(req: Request) {
       );
     }
 
-    const parsed = RegisterSchema.safeParse(await req.json().catch(() => null));
+    const parsed = RegisterSchema.safeParse(await readAuthJson(req));
     if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: parsed.error.issues[0]?.message || "Dati non validi." },
         { status: 400 }
       );
     }
-    const { name, email } = parsed.data;
-    const password = parsed.data.password.trim();
+    const { name, email, password } = parsed.data;
 
     const existing = await prisma.user.findFirst({
       where: {
         OR: [
-          { email: { equals: email, mode: "insensitive" } },
-          { name: { equals: name, mode: "insensitive" } },
+          { email: { equals: escapeLike(email), mode: "insensitive" } },
+          { name: { equals: escapeLike(name), mode: "insensitive" } },
         ],
       },
       select: { id: true },
     });
 
-    if (existing) {
-      return NextResponse.json(
-        { success: false, error: "Un account con questa email o questo nome utente esiste già." },
-        { status: 409 }
-      );
-    }
+    if (existing) return alreadyExists();
 
     const newUser = await prisma.user.create({
       data: { name, email, passwordHash: await bcrypt.hash(password, 10) },
@@ -54,6 +57,8 @@ export async function POST(req: Request) {
       user: { id: newUser.id, name: newUser.name || name, email: newUser.email },
     });
   } catch (error) {
+    // Due registrazioni simultanee con la stessa email: vince la prima.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return alreadyExists();
     console.error("Errore registrazione utente:", error);
     return NextResponse.json(
       { success: false, error: "Si è verificato un errore durante la registrazione." },

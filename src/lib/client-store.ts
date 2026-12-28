@@ -10,6 +10,7 @@ import {
   Option,
   CustomOptionInput,
   ALL_DAYS,
+  EXPECTED_USER_HEADER,
 } from "@/types/diet";
 import { inferCategoryAndDepartment } from "@/lib/custom-food";
 
@@ -246,10 +247,11 @@ export function useDietStore(userId: string, onUnauthorized?: () => void): Local
       try {
         const res = await fetch("/api/diet/data", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", [EXPECTED_USER_HEADER]: userId },
           body: JSON.stringify(dietDataToPayload(snapshot)),
         });
-        if (res.status === 401) {
+        // 401: sessione scaduta; 409: in un'altra scheda è entrato un altro utente
+        if (res.status === 401 || res.status === 409) {
           onUnauthorizedRef.current?.();
           return;
         }
@@ -278,9 +280,10 @@ export function useDietStore(userId: string, onUnauthorized?: () => void): Local
   useEffect(() => {
     if (isHydrated || !isOnline) return;
     let cancelled = false;
-    fetch("/api/diet/data")
+    fetch("/api/diet/data", { headers: { [EXPECTED_USER_HEADER]: userId } })
       .then(async (res) => {
-        if (res.status === 401) {
+        // 401: sessione scaduta; 409: in un'altra scheda è entrato un altro utente
+        if (res.status === 401 || res.status === 409) {
           onUnauthorizedRef.current?.();
           return;
         }

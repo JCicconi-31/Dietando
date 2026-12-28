@@ -3,6 +3,7 @@
  * Best-effort: su piattaforme serverless ogni istanza ha la propria memoria,
  * quindi limita gli abusi ma non è una garanzia assoluta.
  */
+const MAX_BUCKETS = 10_000;
 const buckets = new Map<string, { count: number; resetAt: number }>();
 
 export function checkRateLimit(
@@ -15,8 +16,13 @@ export function checkRateLimit(
 
   if (!bucket || now >= bucket.resetAt) {
     buckets.set(key, { count: 1, resetAt: now + windowMs });
-    if (buckets.size > 10_000) {
+    if (buckets.size > MAX_BUCKETS) {
       for (const [k, b] of buckets) if (now >= b.resetAt) buckets.delete(k);
+      // Ancora troppi: scarta i più vecchi, così la memoria resta limitata.
+      for (const k of buckets.keys()) {
+        if (buckets.size <= MAX_BUCKETS * 0.9) break;
+        buckets.delete(k);
+      }
     }
     return { allowed: true, retryAfterSeconds: 0 };
   }

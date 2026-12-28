@@ -145,3 +145,6 @@ export interface DepartmentShoppingGroup {
   department: string;
   items: AggregatedShoppingItem[];
 }
+
+/** Header con cui il client dichiara per quale utente opera (vedi `isSessionMismatch` in request-guard). */
+export const EXPECTED_USER_HEADER = "x-diet-user";
