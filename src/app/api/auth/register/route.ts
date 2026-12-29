@@ -2,10 +2,13 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { escapeLike, prisma } from "@/lib/prisma";
-import { setSessionCookie } from "@/lib/auth";
+import { setSessionCookie, toSessionUser } from "@/lib/auth";
+import { grantConsentData } from "@/lib/consent";
 import { RegisterSchema } from "@/lib/api-schemas";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { crossSiteResponse, isCrossSiteRequest, readAuthJson } from "@/lib/request-guard";
+import { registrationsClosed } from "@/lib/registration";
+import { logError } from "@/lib/log";
 
 const alreadyExists = () =>
   NextResponse.json(
@@ -15,6 +18,9 @@ const alreadyExists = () =>
 
 export async function POST(req: Request) {
   if (isCrossSiteRequest(req)) return crossSiteResponse();
+  if (registrationsClosed()) {
+    return NextResponse.json({ success: false, error: "Le registrazioni sono chiuse." }, { status: 403 });
+  }
   try {
     const limit = checkRateLimit(`register:${getClientIp(req)}`, 5, 60 * 60 * 1000);
     if (!limit.allowed) {
@@ -46,20 +52,19 @@ export async function POST(req: Request) {
     if (existing) return alreadyExists();
 
     const newUser = await prisma.user.create({
-      data: { name, email, passwordHash: await bcrypt.hash(password, 10) },
-      select: { id: true, name: true, email: true },
+      data: { name, email, passwordHash: await bcrypt.hash(password, 10), ...grantConsentData() },
     });
 
     await setSessionCookie(newUser.id);
 
     return NextResponse.json({
       success: true,
-      user: { id: newUser.id, name: newUser.name || name, email: newUser.email },
+      user: toSessionUser(newUser),
     });
   } catch (error) {
     // Due registrazioni simultanee con la stessa email: vince la prima.
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return alreadyExists();
-    console.error("Errore registrazione utente:", error);
+    logError("Errore registrazione utente", error);
     return NextResponse.json(
       { success: false, error: "Si è verificato un errore durante la registrazione." },
       { status: 500 }

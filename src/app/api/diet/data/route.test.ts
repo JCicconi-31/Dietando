@@ -19,6 +19,7 @@ vi.mock("next/headers", () => ({
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
 import { GET as getRoute, POST } from "./route";
+import { grantConsentData } from "@/lib/consent";
 import { createSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth";
 
 const login = (userId: string) => cookieJar.set(SESSION_COOKIE_NAME, createSessionToken(userId));
@@ -33,7 +34,7 @@ describe("/api/diet/data authorization", () => {
     cookieJar.clear();
     vi.clearAllMocks();
     prismaMock.user.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
-      where.id === "alice" ? { id: "alice", email: "a@x.it", name: "Alice" } : null
+      where.id === "alice" ? { id: "alice", email: "a@x.it", name: "Alice", ...grantConsentData() } : null
     );
     prismaMock.userDietData.upsert.mockResolvedValue({ updatedAt: new Date("2026-11-17T00:00:00Z") });
     prismaMock.userDietData.findUnique.mockResolvedValue(null);
@@ -62,6 +63,19 @@ describe("/api/diet/data authorization", () => {
     expect(prismaMock.userDietData.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: "alice" } })
     );
+  });
+
+  it.each([
+    ["never given", { healthConsentVersion: null, healthConsentWithdrawnAt: null }],
+    ["given for an older notice", { healthConsentVersion: "2020-01-01", healthConsentWithdrawnAt: null }],
+    ["withdrawn", { ...grantConsentData(), healthConsentWithdrawnAt: new Date() }],
+  ])("does not read or write diet data when consent is %s", async (_, consent) => {
+    login("alice");
+    prismaMock.user.findUnique.mockResolvedValue({ id: "alice", email: "a@x.it", name: "Alice", ...consent });
+    expect((await GET()).status).toBe(403);
+    expect((await post({ selections: {} })).status).toBe(403);
+    expect(prismaMock.userDietData.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.userDietData.upsert).not.toHaveBeenCalled();
   });
 
   it("reads only the session user's data", async () => {

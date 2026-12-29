@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { escapeLike, prisma } from "@/lib/prisma";
-import { setSessionCookie } from "@/lib/auth";
+import { setSessionCookie, toSessionUser } from "@/lib/auth";
 import { LoginSchema } from "@/lib/api-schemas";
 import { checkRateLimit, getClientIp, resetRateLimit } from "@/lib/rate-limit";
 import { crossSiteResponse, isCrossSiteRequest, readAuthJson } from "@/lib/request-guard";
+import { logError } from "@/lib/log";
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_PER_IP_AND_LOGIN = 10;
@@ -99,10 +100,10 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       success: true,
-      user: { id: user.id, name: user.name || user.email.split("@")[0], email: user.email },
+      user: toSessionUser(user),
     });
   } catch (error) {
-    console.error("Errore login utente:", error);
+    logError("Errore login utente", error);
     return NextResponse.json(
       { success: false, error: "Si è verificato un errore durante il login." },
       { status: 500 }

@@ -1,11 +1,13 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
+import { ConsentStatus, getConsentStatus } from "@/lib/consent";
 
 export interface SessionUser {
   id: string;
   email: string;
   name: string;
+  consent: ConsentStatus;
 }
 
 interface SessionPayload {
@@ -81,6 +83,22 @@ export function verifySessionToken(
   }
 }
 
+/** Profilo pubblico inviato al client: mai hash o altri campi del database. */
+export function toSessionUser(user: {
+  id: string;
+  email: string;
+  name: string | null;
+  healthConsentVersion: string | null;
+  healthConsentWithdrawnAt: Date | null;
+}): SessionUser {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name || user.email.split("@")[0],
+    consent: getConsentStatus(user),
+  };
+}
+
 /**
  * Imposta il cookie di sessione (solo in Route Handler o Server Function).
  */
@@ -111,9 +129,15 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, email: true, name: true },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      healthConsentVersion: true,
+      healthConsentWithdrawnAt: true,
+    },
   });
   if (!user) return null;
 
-  return { id: user.id, email: user.email, name: user.name || user.email.split("@")[0] };
+  return toSessionUser(user);
 }

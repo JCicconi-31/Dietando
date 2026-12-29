@@ -1,14 +1,16 @@
 "use client";
 
-import React from "react";
-import { LogOut, Trash2, RefreshCw, Download, ShieldCheck, ChevronRight } from "lucide-react";
+import React, { useState } from "react";
+import { LogOut, Pencil, Trash2, RefreshCw, Download, ShieldCheck, ChevronRight } from "lucide-react";
 import { AuthUser } from "@/lib/client-auth";
+import { ProfileForm } from "@/components/ProfileForm";
 import { Sheet, btn } from "@/components/ui/Sheet";
 
 interface AccountModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentUser: AuthUser | null;
+  onUserUpdated: (user: AuthUser) => void;
   onLogout: () => void;
   /** Restituisce un messaggio di errore, oppure null se l'eliminazione è riuscita. */
   onDeleteAccount: () => Promise<string | null>;
@@ -22,6 +24,7 @@ export function AccountModal({
   isOpen,
   onClose,
   currentUser,
+  onUserUpdated,
   onLogout,
   onDeleteAccount,
   onResetPlan,
@@ -29,6 +32,7 @@ export function AccountModal({
   onOpenInstall,
   onOpenPrivacy,
 }: AccountModalProps) {
+  const [isEditing, setIsEditing] = useState(false);
   if (!currentUser) return null;
 
   const row =
@@ -45,10 +49,28 @@ export function AccountModal({
     >
       <div className="space-y-4">
         <p className="text-[14px] text-ink-2 leading-relaxed">
-          Piano, scelte dei pasti e lista della spesa sono legati al tuo account e visibili solo a te.
+          Piano, scelte dei pasti e lista della spesa sono legati al tuo account e non sono visibili agli altri utenti.
         </p>
 
+        {isEditing && (
+          <ProfileForm
+            user={currentUser}
+            onCancel={() => setIsEditing(false)}
+            onSaved={(user) => {
+              onUserUpdated(user);
+              setIsEditing(false);
+            }}
+          />
+        )}
+
         <div className="rounded-[20px] border border-line divide-y divide-line overflow-hidden">
+          {!isEditing && (
+            <button type="button" onClick={() => setIsEditing(true)} className={row}>
+              <Pencil size={18} className="text-leaf-ink" />
+              <span className="flex-1">Modifica nome ed email</span>
+              <ChevronRight size={17} className="text-ink-3" />
+            </button>
+          )}
           {onOpenInstall && (
             <button
               type="button"

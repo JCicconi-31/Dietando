@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DayOfWeekSchema } from "@/lib/plan-schema";
+import { MIN_AGE } from "@/lib/consent";
 
 export const PASSWORD_MIN_LENGTH = 8;
 
@@ -12,9 +13,24 @@ export const LoginSchema = z.object({
   password: z.string().max(1000).trim().min(1),
 });
 
-export const RegisterSchema = z.object({
-  name: z.string().trim().min(2, "Il nome deve avere almeno 2 caratteri.").max(60, "Nome troppo lungo."),
-  email: z.string().trim().toLowerCase().pipe(z.email("Inserisci un indirizzo email valido.")),
+const NameSchema = z.string().trim().min(2, "Il nome deve avere almeno 2 caratteri.").max(60, "Nome troppo lungo.");
+const EmailSchema = z.string().trim().toLowerCase().pipe(z.email("Inserisci un indirizzo email valido."));
+
+/** Il consenso deve essere un gesto esplicito: qualsiasi valore diverso da `true` viene rifiutato. */
+export const ConsentSchema = z.object({
+  healthConsent: z.literal(true, `Per usare l'app serve il consenso al trattamento dei dati sull'alimentazione.`),
+  ageConfirmed: z.literal(true, `Per usare l'app devi avere almeno ${MIN_AGE} anni.`),
+});
+
+export const UpdateAccountSchema = z.object({
+  name: NameSchema,
+  email: EmailSchema,
+  currentPassword: z.string().max(1000).trim().min(1, "Inserisci la password attuale."),
+});
+
+export const RegisterSchema = ConsentSchema.extend({
+  name: NameSchema,
+  email: EmailSchema,
   password: z
     .string()
     .trim()

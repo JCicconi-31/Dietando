@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LoginSchema, RegisterSchema } from "./api-schemas";
 import { createSessionToken } from "./auth";
+import { logError } from "./log";
 import { escapeLike } from "./prisma";
 import { checkRateLimit } from "./rate-limit";
 import { isCrossSiteRequest } from "./request-guard";
@@ -31,7 +32,7 @@ describe("escapeLike", () => {
 
 describe("password rules", () => {
   const register = (password: string) =>
-    RegisterSchema.safeParse({ name: "Mario", email: "mario@test.it", password }).success;
+    RegisterSchema.safeParse({ name: "Mario", email: "mario@test.it", password, healthConsent: true, ageConfirmed: true }).success;
 
   it("measures length after trimming and within the bcrypt limit", () => {
     expect(register("          ")).toBe(false);
@@ -39,6 +40,29 @@ describe("password rules", () => {
     expect(register("à".repeat(37))).toBe(false); // 74 byte
     expect(register("a".repeat(72))).toBe(true);
     expect(LoginSchema.safeParse({ emailOrName: "mario", password: "   " }).success).toBe(false);
+  });
+});
+
+describe("privacy", () => {
+  const account = { name: "Mario", email: "mario@test.it", password: "password123" };
+
+  it("refuses registration without explicit consent and age confirmation", () => {
+    expect(RegisterSchema.safeParse(account).success).toBe(false);
+    expect(RegisterSchema.safeParse({ ...account, healthConsent: true }).success).toBe(false);
+    expect(RegisterSchema.safeParse({ ...account, healthConsent: "true", ageConfirmed: true }).success).toBe(false);
+    expect(RegisterSchema.safeParse({ ...account, healthConsent: true, ageConfirmed: true }).success).toBe(true);
+  });
+
+  it("does not write query values contained in Prisma errors to the logs", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = Object.assign(new Error("Unique constraint: mario@test.it"), {
+      name: "PrismaClientKnownRequestError",
+      code: "P2002",
+    });
+    logError("Errore", error);
+    expect(JSON.stringify(spy.mock.calls)).toContain("P2002");
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("mario");
+    spy.mockRestore();
   });
 });
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getSessionUser } from "@/lib/auth";
+import { logError } from "@/lib/log";
 
 export async function GET() {
   // Lettura dei cookie fuori dal try: con Cache Components il prerendering viene
@@ -13,7 +14,7 @@ export async function GET() {
     }
     return NextResponse.json({ success: true, user });
   } catch (error) {
-    console.error("Errore verifica sessione:", error);
+    logError("Errore verifica sessione", error);
     return NextResponse.json({ success: false, error: "Errore server" }, { status: 500 });
   }
 }

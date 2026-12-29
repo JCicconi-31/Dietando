@@ -49,7 +49,10 @@ Per garantire affidabilità e manutenibilità a lungo termine, le due logiche cr
 
 ## 4. Isolamento Dati e Rispetto della Privacy
 
-- **Dati Sanitari:** Non vengono raccolti né inviati dati a server di terze parti (no Google Analytics, no SDK pubblicitari).
+- **Dati Sanitari:** Il piano alimentare può rivelare dati sulla salute (GDPR art. 9). Nessun tracker, analytics o SDK pubblicitario; i dati risiedono presso i fornitori di hosting (Vercel) e database (Neon).
+- **Consenso esplicito:** Registrato su `User` con data e versione (`src/lib/consent.ts`). Senza consenso valido `/api/diet/data` risponde 403 e il client mostra `ConsentScreen`. Cambiando `CONSENT_VERSION` il consenso viene richiesto di nuovo a tutti. La revoca cancella subito i dati sull'alimentazione.
+- **Accesso, portabilità e rettifica:** `GET /api/auth/export` e `PATCH /api/auth/account`.
+- **Log senza dati personali:** Le API registrano gli errori solo con `logError` (`src/lib/log.ts`), perché i messaggi di Prisma possono contenere i valori della query.
 - **Sessione firmata:** Login e registrazione impostano un cookie `httpOnly` firmato HMAC-SHA256 con `AUTH_SECRET` (`src/lib/auth.ts`). Ogni Route Handler con dati personali ricava l'utente **solo** dalla sessione (`getSessionUser()`), mai da un `userId` inviato dal client.
 - **Nessuna credenziale sul dispositivo:** In `localStorage` si conserva solo il profilo (id, nome, email) per aprire l'app offline; password e hash restano esclusivamente sul server (bcrypt). Il login richiede connessione.
 - **Sincronizzazione:** I dati della dieta sono salvati in locale e sincronizzati su `UserDietData`. All'avvio il client riconcilia con il server prima di inviare modifiche; le modifiche fatte offline vengono marcate come pendenti e vince la più recente (`resolveInitialSync` in `src/lib/client-store.ts`).

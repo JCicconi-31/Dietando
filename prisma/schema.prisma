@@ -16,6 +16,12 @@ model User {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
+  // Prova del consenso esplicito ai dati sulla salute (GDPR art. 7 e 9) e dell'età minima (art. 8).
+  healthConsentAt          DateTime?
+  healthConsentVersion     String?
+  healthConsentWithdrawnAt DateTime?
+  ageConfirmedAt           DateTime?
+
   plans        Plan[]
   weekMenus    WeekMenu[]
   ingredients  Ingredient[]

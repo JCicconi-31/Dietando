@@ -17,7 +17,7 @@ import { PlanSheet } from "@/components/PlanSheet";
 import { EmptyPlanState } from "@/components/EmptyPlanState";
 import { validateDietRules } from "@/lib/rules-validator";
 import { useDietStore } from "@/lib/client-store";
-import type { AuthUser } from "@/lib/client-auth";
+import { downloadUserData, type AuthUser } from "@/lib/client-auth";
 import { aggregateShoppingList } from "@/lib/shopping-list";
 import { getNextMealId } from "@/lib/meal-timing";
 import { DayOfWeek, Meal } from "@/types/diet";
@@ -31,6 +31,8 @@ interface DietAppProps {
   onLogout: () => void;
   /** Restituisce un messaggio di errore, oppure null se l'eliminazione è riuscita. */
   onDeleteAccount: () => Promise<string | null>;
+  onWithdrawConsent: () => Promise<string | null>;
+  onUserUpdated: (user: AuthUser) => void;
   /** Chiamata quando il server risponde che la sessione non è più valida. */
   onSessionExpired: () => void;
   isStandalone: boolean;
@@ -51,6 +53,8 @@ export function DietApp({
   onToggleTheme: toggleTheme,
   onLogout: handleLogout,
   onDeleteAccount: handleDeleteAccount,
+  onWithdrawConsent,
+  onUserUpdated,
   onSessionExpired,
   isStandalone,
   hasNativePrompt,
@@ -451,12 +455,19 @@ export function DietApp({
         />
       )}
 
-      <PrivacyModal isOpen={isPrivacyOpen} onClose={() => setIsPrivacyOpen(false)} onDeleteAllData={handleDeleteAccount} />
+      <PrivacyModal
+        isOpen={isPrivacyOpen}
+        onClose={() => setIsPrivacyOpen(false)}
+        onExportData={() => downloadUserData(currentUser.id)}
+        onWithdrawConsent={onWithdrawConsent}
+        onDeleteAllData={handleDeleteAccount}
+      />
 
       <AccountModal
         isOpen={isAccountOpen}
         onClose={() => setIsAccountOpen(false)}
         currentUser={currentUser}
+        onUserUpdated={onUserUpdated}
         onLogout={handleLogout}
         onDeleteAccount={handleDeleteAccount}
         onResetPlan={removePlan}

@@ -4,12 +4,14 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { DietDataSchema, MAX_DIET_PAYLOAD_BYTES } from "@/lib/api-schemas";
 import {
+  consentRequiredResponse,
   crossSiteResponse,
   isCrossSiteRequest,
   isSessionMismatch,
   readBodyLimited,
   sessionMismatchResponse,
 } from "@/lib/request-guard";
+import { logError } from "@/lib/log";
 
 const unauthorized = () =>
   NextResponse.json({ success: false, error: "Non autenticato." }, { status: 401 });
@@ -30,6 +32,7 @@ export async function GET(req: Request) {
     const user = await getSessionUser();
     if (!user) return unauthorized();
     if (isSessionMismatch(req, user.id)) return sessionMismatchResponse();
+    if (user.consent !== "granted") return consentRequiredResponse();
 
     const dietData = await prisma.userDietData.findUnique({ where: { userId: user.id } });
     if (!dietData) {
@@ -47,7 +50,7 @@ export async function GET(req: Request) {
       },
     });
   } catch (error) {
-    console.error("Errore recupero UserDietData:", error);
+    logError("Errore recupero UserDietData", error);
     return NextResponse.json({ success: false, error: "Errore server" }, { status: 500 });
   }
 }
@@ -58,6 +61,7 @@ export async function POST(req: Request) {
     const user = await getSessionUser();
     if (!user) return unauthorized();
     if (isSessionMismatch(req, user.id)) return sessionMismatchResponse();
+    if (user.consent !== "granted") return consentRequiredResponse();
 
     const raw = await readBodyLimited(req, MAX_DIET_PAYLOAD_BYTES);
     if (raw === null) {
@@ -101,7 +105,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, updatedAt: saved.updatedAt });
   } catch (error) {
-    console.error("Errore salvataggio UserDietData:", error);
+    logError("Errore salvataggio UserDietData", error);
     return NextResponse.json({ success: false, error: "Errore server" }, { status: 500 });
   }
 }

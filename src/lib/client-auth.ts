@@ -1,12 +1,15 @@
 "use client";
 
 import { getStorageKeys, loadSyncMeta } from "@/lib/client-store";
+import type { ConsentStatus } from "@/lib/consent";
 import { EXPECTED_USER_HEADER } from "@/types/diet";
 
 export interface AuthUser {
   id: string;
   email: string;
   name: string;
+  /** Assente nei profili salvati sul dispositivo da versioni precedenti: decide il server. */
+  consent?: ConsentStatus;
 }
 
 export interface AuthResult {
@@ -51,6 +54,19 @@ function cacheUser(user: AuthUser | null) {
   else s.removeItem(CURRENT_USER_KEY);
 }
 
+function removeDietData(userId: string) {
+  const s = storage();
+  if (!s) return;
+  for (const key of Object.values(getStorageKeys(userId))) s.removeItem(key);
+}
+
+/** Salva il profilo ricevuto dal server; se il consenso è stato revocato (anche altrove) toglie i dati locali. */
+function acceptServerUser(user: AuthUser): AuthUser {
+  if (user.consent === "withdrawn") removeDietData(user.id);
+  cacheUser(user);
+  return user;
+}
+
 export function purgeLegacyAuthData() {
   const s = storage();
   if (!s) return;
@@ -91,8 +107,7 @@ export async function refreshSession(): Promise<AuthUser | null> {
     }
     const body = await res.json();
     if (res.ok && body.success && isAuthUser(body.user)) {
-      cacheUser(body.user);
-      return body.user;
+      return acceptServerUser(body.user);
     }
   } catch {
     // offline: si continua con il profilo in cache
@@ -100,7 +115,7 @@ export async function refreshSession(): Promise<AuthUser | null> {
   return getCurrentAuthUser();
 }
 
-async function postAuth(url: string, payload: Record<string, string>): Promise<AuthResult> {
+async function postAuth(url: string, payload: Record<string, string | boolean>): Promise<AuthResult> {
   try {
     const res = await fetch(url, {
       method: "POST",
@@ -111,8 +126,7 @@ async function postAuth(url: string, payload: Record<string, string>): Promise<A
     if (res.ok && body.success && isAuthUser(body.user)) {
       purgeLegacyAuthData();
       storage()?.removeItem(PENDING_LOGOUT_KEY);
-      cacheUser(body.user);
-      return { success: true, user: body.user };
+      return { success: true, user: acceptServerUser(body.user) };
     }
     return { success: false, error: body.error || "Si è verificato un errore. Riprova." };
   } catch {
@@ -128,10 +142,15 @@ export async function loginUser(emailOrName: string, password: string): Promise<
   return postAuth("/api/auth/login", { emailOrName: query, password });
 }
 
-export async function registerUser(name: string, email: string, password: string): Promise<AuthResult> {
+export async function registerUser(
+  name: string,
+  email: string,
+  password: string,
+  consent: { healthConsent: boolean; ageConfirmed: boolean }
+): Promise<AuthResult> {
   if (!name.trim()) return { success: false, error: "Il nome è obbligatorio." };
   if (!email.trim().includes("@")) return { success: false, error: "Inserisci un indirizzo email valido." };
-  return postAuth("/api/auth/register", { name: name.trim(), email: email.trim(), password });
+  return postAuth("/api/auth/register", { name: name.trim(), email: email.trim(), password, ...consent });
 }
 
 async function logoutOnServer(): Promise<void> {
@@ -162,10 +181,61 @@ export async function logoutUser(userId?: string): Promise<void> {
 
 /** Cancella tutti i dati dell'utente salvati su questo dispositivo. */
 export function clearLocalUserData(userId: string) {
-  const s = storage();
-  if (!s) return;
-  for (const key of Object.values(getStorageKeys(userId))) s.removeItem(key);
+  removeDietData(userId);
   if (getCurrentAuthUser()?.id === userId) cacheUser(null);
+}
+
+/** Richiesta autenticata che restituisce il profilo aggiornato. */
+async function sendForUser(
+  url: string,
+  method: string,
+  userId: string,
+  payload?: Record<string, string | boolean>
+): Promise<AuthResult> {
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json", [EXPECTED_USER_HEADER]: userId },
+      body: payload && JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok && body.success && isAuthUser(body.user)) {
+      return { success: true, user: acceptServerUser(body.user) };
+    }
+    return { success: false, error: body.error || "Si è verificato un errore. Riprova." };
+  } catch {
+    return { success: false, error: "Serve una connessione a internet per questa operazione." };
+  }
+}
+
+export const grantConsent = (userId: string, consent: { healthConsent: boolean; ageConfirmed: boolean }) =>
+  sendForUser("/api/auth/consent", "POST", userId, { ...consent });
+
+/** Revoca il consenso: il server cancella i dati sull'alimentazione, poi si ripulisce il dispositivo. */
+export const withdrawConsent = (userId: string) => sendForUser("/api/auth/consent", "DELETE", userId);
+
+export const updateAccount = (userId: string, data: { name: string; email: string; currentPassword: string }) =>
+  sendForUser("/api/auth/account", "PATCH", userId, data);
+
+/** Scarica una copia di tutti i dati. Restituisce un messaggio di errore, oppure null. */
+export async function downloadUserData(userId: string): Promise<string | null> {
+  try {
+    const res = await fetch("/api/auth/export", { headers: { [EXPECTED_USER_HEADER]: userId } });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      return body.error || "Impossibile scaricare i dati. Riprova.";
+    }
+    const data: unknown = await res.json();
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "dieta-dati-personali.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return null;
+  } catch {
+    return "Serve una connessione a internet per scaricare i dati.";
+  }
 }
 
 /**

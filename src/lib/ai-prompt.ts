@@ -13,6 +13,7 @@ Il tuo compito è convertire fedelmente e integralmente l'intero piano alimentar
 3. Mappa correttamente ogni ingrediente a una categoria ("category") e a un reparto del supermercato ("department") scegliendo tra quelli consentiti.
 4. Estrai tutte le note e le regole generali (es. "affettati max 3 volte a settimana", "pesce almeno 3 volte a settimana", pasti liberi) nell'array "rules".
 5. Rispondi ESCLUSIVAMENTE con il codice JSON valido racchiuso tra tripli backtick (\`\`\`json ... \`\`\`), senza saluti, introduzioni o commenti aggiuntivi.
+6. NON riportare in nessun campo dati identificativi o clinici: nome del paziente o del professionista, data di nascita, contatti, peso, misure, diagnosi.
 
 ---
 

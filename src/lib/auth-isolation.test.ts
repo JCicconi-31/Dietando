@@ -56,7 +56,10 @@ describe("Client Authentication & Data Isolation", () => {
 
   it("registers via the server and caches only the public profile", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(200, { success: true, user: USER }));
-    const reg = await registerUser("Jacopo", "jacopo@test.it", "password123");
+    const reg = await registerUser("Jacopo", "jacopo@test.it", "password123", {
+      healthConsent: true,
+      ageConfirmed: true,
+    });
 
     expect(reg.success).toBe(true);
     expect(reg.user).toEqual(USER);
@@ -156,6 +159,17 @@ describe("Client Authentication & Data Isolation", () => {
     const res = await deleteUserAccount(USER.id);
     expect(res.success).toBe(false);
     expect(storage.getItem(`diet_plan_${USER.id}`)).toBe("{}");
+  });
+
+  it("wipes local diet data when consent was withdrawn on another device", async () => {
+    storage.setItem("diet_plan_u1", "{}");
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { success: true, user: { ...USER, consent: "missing" } }));
+    await refreshSession();
+    expect(storage.getItem("diet_plan_u1")).toBe("{}");
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { success: true, user: { ...USER, consent: "withdrawn" } }));
+    expect((await refreshSession())?.consent).toBe("withdrawn");
+    expect(storage.getItem("diet_plan_u1")).toBeNull();
   });
 
   it("purges legacy keys that stored password hashes", () => {

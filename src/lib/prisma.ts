@@ -15,7 +15,9 @@ const globalForPrisma = globalThis as unknown as {
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
-    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
+    // In produzione i messaggi di Prisma possono riportare i valori della query (email, piano):
+    // gli errori si registrano solo con logError.
+    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : [],
   });
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
