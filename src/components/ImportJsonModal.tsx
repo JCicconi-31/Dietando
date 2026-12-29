@@ -126,6 +126,10 @@ export function ImportJsonModal({ isOpen, onClose, onPlanImported }: ImportJsonM
             Apri Gemini o Claude, allega il PDF del nutrizionista e incolla il prompt: otterrai il JSON nel formato
             giusto per questa app.
           </p>
+          <p className="text-[14px] text-ink-2 leading-relaxed">
+            Il PDF va a un servizio esterno, con le sue regole sulla privacy: prima togli nome, data di nascita, misure e
+            diagnosi.
+          </p>
           <button type="button" onClick={handleCopyPrompt} className={btn.secondary + " h-10"}>
             {copiedPrompt ? <Check size={16} className="pop text-leaf-ink" /> : <Copy size={16} />}
             {copiedPrompt ? "Prompt copiato" : "Copia il prompt"}

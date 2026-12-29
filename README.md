@@ -55,7 +55,10 @@ Il testo completo del prompt, con la struttura JSON attesa, è in [`src/lib/ai-p
 - Nessun tracker né strumento di analisi di terze parti.
 - Il PDF non passa dall'applicazione: viene elaborato nel tuo assistente AI, secondo le sue condizioni d'uso.
 - Piano e scelte sono salvati sul dispositivo e nel database, separati per utente.
-- Dall'app puoi eliminare in modo definitivo l'account e tutti i dati.
+- I dati sull'alimentazione vengono trattati solo con un consenso esplicito, revocabile.
+- Dall'app puoi scaricare i tuoi dati, correggere nome ed email, revocare il consenso ed eliminare l'account.
+
+Informativa e condizioni sono nelle pagine `/privacy` e `/termini`. Chi pubblica una propria copia dell'app ne è il titolare del trattamento: vedi [`docs/GDPR.md`](docs/GDPR.md).
 
 ## Sviluppo
 
@@ -81,6 +84,8 @@ Compila il file `.env`:
 | `DATABASE_URL` | Connessione al database. Su Neon usa quella del pooler (host con `-pooler`). |
 | `DIRECT_URL` | Connessione diretta, usata da Prisma per lo schema. Su Neon è la stessa senza `-pooler`. |
 | `AUTH_SECRET` | Chiave che firma i cookie di sessione. Obbligatoria in produzione, almeno 32 caratteri. |
+| `PRIVACY_CONTROLLER_NAME` | Nome del titolare del trattamento, mostrato nell'informativa. |
+| `PRIVACY_CONTACT_EMAIL` | Email per le richieste sulla privacy, mostrata nell'informativa. |
 
 Per generare `AUTH_SECRET`:
 

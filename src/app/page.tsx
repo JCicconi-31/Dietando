@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { AuthScreen } from "@/components/AuthScreen";
+import { ConsentScreen } from "@/components/ConsentScreen";
 import { DietApp } from "@/components/DietApp";
 import { InstallAppModal } from "@/components/InstallAppModal";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
@@ -13,6 +14,7 @@ import {
   logoutUser,
   purgeLegacyAuthData,
   refreshSession,
+  withdrawConsent,
 } from "@/lib/client-auth";
 
 const noopSubscribe = () => () => {};
@@ -105,6 +107,14 @@ function ClientRoot() {
     return null;
   };
 
+  const handleWithdrawConsent = async (): Promise<string | null> => {
+    if (!currentUser) return null;
+    const res = await withdrawConsent(currentUser.id);
+    if (!res.success || !res.user) return res.error || "Impossibile revocare il consenso.";
+    setCurrentUser(res.user);
+    return null;
+  };
+
   if (!currentUser) {
     return (
       <>
@@ -126,6 +136,17 @@ function ClientRoot() {
     );
   }
 
+  if (currentUser.consent === "missing" || currentUser.consent === "withdrawn") {
+    return (
+      <ConsentScreen
+        user={currentUser}
+        onGranted={setCurrentUser}
+        onLogout={handleLogout}
+        onDeleteAccount={handleDeleteAccount}
+      />
+    );
+  }
+
   return (
     <DietApp
       key={currentUser.id}
@@ -134,6 +155,8 @@ function ClientRoot() {
       onToggleTheme={toggleTheme}
       onLogout={handleLogout}
       onDeleteAccount={handleDeleteAccount}
+      onWithdrawConsent={handleWithdrawConsent}
+      onUserUpdated={setCurrentUser}
       onSessionExpired={handleSessionExpired}
       isStandalone={isStandalone}
       hasNativePrompt={hasNativePrompt}

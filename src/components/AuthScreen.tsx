@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { AlertCircle, Sun, Moon, Download, Eye, EyeOff } from "lucide-react";
 import { loginUser, registerUser, AuthUser } from "@/lib/client-auth";
+import { ConsentFields, EMPTY_CONSENT, LegalLinks } from "@/components/ConsentFields";
 import { LogoMark } from "@/components/ui/Logo";
 import { btn, field } from "@/components/ui/Sheet";
 
@@ -26,6 +27,7 @@ export function AuthScreen({
   const [registerName, setRegisterName] = useState("");
   const [registerEmail, setRegisterEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [consent, setConsent] = useState(EMPTY_CONSENT);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -38,7 +40,7 @@ export function AuthScreen({
       const res =
         mode === "login"
           ? await loginUser(emailOrName, password)
-          : await registerUser(registerName, registerEmail, password);
+          : await registerUser(registerName, registerEmail, password, consent);
       if (res.success && res.user) onAuthenticated(res.user);
       else setError(res.error || (mode === "login" ? "Accesso non riuscito." : "Registrazione non riuscita."));
     } catch {
@@ -241,6 +243,8 @@ export function AuthScreen({
               </div>
             </div>
 
+            {mode === "register" && <ConsentFields value={consent} onChange={setConsent} />}
+
             <button type="submit" disabled={isLoading} className={btn.primary + " w-full h-12 text-[16px] mt-2"}>
               {isLoading
                 ? mode === "login"
@@ -253,8 +257,10 @@ export function AuthScreen({
           </form>
 
           <p className="mt-6 text-[13px] text-ink-3 leading-relaxed">
-            Piano e scelte sono visibili solo a te. Nessun tracciamento, nessuna pubblicità.
+            {mode === "register" && "Creando l'account accetti le condizioni d'uso. "}
+            Gli altri utenti non vedono i tuoi dati. Nessun tracciamento, nessuna pubblicità.
           </p>
+          <LegalLinks className="mt-3" />
         </div>
       </section>
     </div>

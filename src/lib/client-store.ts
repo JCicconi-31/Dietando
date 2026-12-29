@@ -250,8 +250,8 @@ export function useDietStore(userId: string, onUnauthorized?: () => void): Local
           headers: { "Content-Type": "application/json", [EXPECTED_USER_HEADER]: userId },
           body: JSON.stringify(dietDataToPayload(snapshot)),
         });
-        // 401: sessione scaduta; 409: in un'altra scheda è entrato un altro utente
-        if (res.status === 401 || res.status === 409) {
+        // 401: sessione scaduta; 403: consenso mancante; 409: in un'altra scheda è entrato un altro utente
+        if (res.status === 401 || res.status === 403 || res.status === 409) {
           onUnauthorizedRef.current?.();
           return;
         }
@@ -282,8 +282,8 @@ export function useDietStore(userId: string, onUnauthorized?: () => void): Local
     let cancelled = false;
     fetch("/api/diet/data", { headers: { [EXPECTED_USER_HEADER]: userId } })
       .then(async (res) => {
-        // 401: sessione scaduta; 409: in un'altra scheda è entrato un altro utente
-        if (res.status === 401 || res.status === 409) {
+        // 401: sessione scaduta; 403: consenso mancante; 409: in un'altra scheda è entrato un altro utente
+        if (res.status === 401 || res.status === 403 || res.status === 409) {
           onUnauthorizedRef.current?.();
           return;
         }

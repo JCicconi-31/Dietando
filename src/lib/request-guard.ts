@@ -41,6 +41,13 @@ export const sessionMismatchResponse = () =>
     { status: 409 }
   );
 
+/** Senza consenso esplicito valido il server non legge né salva dati sull'alimentazione. */
+export const consentRequiredResponse = () =>
+  NextResponse.json(
+    { success: false, error: "Serve il tuo consenso al trattamento dei dati sull'alimentazione." },
+    { status: 403 }
+  );
+
 /** Legge il body fermandosi appena supera `maxBytes`. Restituisce null se è troppo grande. */
 export async function readBodyLimited(req: Request, maxBytes: number): Promise<string | null> {
   if (Number(req.headers.get("content-length")) > maxBytes) return null;
