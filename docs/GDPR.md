@@ -24,7 +24,7 @@ L'esenzione per chi ha meno di 250 dipendenti non vale se si trattano dati sulla
 ## Da fare fuori dal codice
 
 - [ ] **Contratto con i fornitori (art. 28).** Il [DPA di Vercel](https://vercel.com/legal/dpa) vale solo per i piani Pro ed Enterprise: con il piano Hobby non c'è. Verificare anche il DPA di Neon per il piano in uso.
-- [ ] **Regione.** Preferire database e funzioni nell'UE, nella stessa regione. Le funzioni Vercel, se non si cambia nulla, girano a Washington (`iad1`).
+- [ ] **Regione.** Le funzioni girano a Francoforte (`fra1`, in `vercel.json`): creare il database nella stessa regione. Vercel e Neon sono comunque società statunitensi, quindi l'informativa sui trasferimenti resta valida.
 - [ ] **Titolare.** Impostare `PRIVACY_CONTROLLER_NAME` e `PRIVACY_CONTACT_EMAIL`.
 - [ ] **Valutazione d'impatto (art. 35).** Annotare perché serve o non serve. È obbligatoria con dati sulla salute su larga scala; con pochi utenti di norma no, ma la decisione va motivata e rivista se crescono.
 - [ ] **Account inattivi.** Decidere se eliminarli dopo un certo periodo (art. 5.1.e) e aggiornare l'informativa.
