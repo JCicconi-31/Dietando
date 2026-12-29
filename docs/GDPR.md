@@ -2,6 +2,10 @@
 
 Documento di lavoro per chi gestisce un'installazione di Organizzatore Dieta. Non sostituisce il parere di un legale.
 
+## Uso solo personale o domestico
+
+Il GDPR non si applica alle attività esclusivamente personali o domestiche (art. 2.2.c), ad esempio un'app usata solo da te e da chi vive con te o ti è vicino. Perché regga, gli estranei non devono potersi iscrivere: impostare `NEXT_PUBLIC_REGISTRATIONS_CLOSED=true` e controllare che nel database non ci siano account di altre persone. Se l'app si apre ad altri, vale tutto quello che segue.
+
 ## Registro dei trattamenti (art. 30)
 
 L'esenzione per chi ha meno di 250 dipendenti non vale se si trattano dati sulla salute, quindi il registro serve. Titolare e contatto sono quelli indicati nelle variabili `PRIVACY_*`.

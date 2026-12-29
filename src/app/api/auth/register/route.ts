@@ -7,6 +7,7 @@ import { grantConsentData } from "@/lib/consent";
 import { RegisterSchema } from "@/lib/api-schemas";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { crossSiteResponse, isCrossSiteRequest, readAuthJson } from "@/lib/request-guard";
+import { registrationsClosed } from "@/lib/registration";
 import { logError } from "@/lib/log";
 
 const alreadyExists = () =>
@@ -17,6 +18,9 @@ const alreadyExists = () =>
 
 export async function POST(req: Request) {
   if (isCrossSiteRequest(req)) return crossSiteResponse();
+  if (registrationsClosed()) {
+    return NextResponse.json({ success: false, error: "Le registrazioni sono chiuse." }, { status: 403 });
+  }
   try {
     const limit = checkRateLimit(`register:${getClientIp(req)}`, 5, 60 * 60 * 1000);
     if (!limit.allowed) {

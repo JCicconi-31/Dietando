@@ -86,6 +86,7 @@ Compila il file `.env`:
 | `AUTH_SECRET` | Chiave che firma i cookie di sessione. Obbligatoria in produzione, almeno 32 caratteri. |
 | `PRIVACY_CONTROLLER_NAME` | Nome del titolare del trattamento, mostrato nell'informativa. |
 | `PRIVACY_CONTACT_EMAIL` | Email per le richieste sulla privacy, mostrata nell'informativa. |
+| `NEXT_PUBLIC_REGISTRATIONS_CLOSED` | `true` per chiudere le registrazioni, ad esempio in un'app usata solo in famiglia. |
 
 Per generare `AUTH_SECRET`:
 
