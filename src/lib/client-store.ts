@@ -12,7 +12,7 @@ import {
   ALL_DAYS,
   EXPECTED_USER_HEADER,
 } from "@/types/diet";
-import { inferCategoryAndDepartment } from "@/lib/custom-food";
+import { buildCustomOption } from "@/lib/custom-food";
 
 /** Dati dell'utente sincronizzati tra localStorage e server. */
 export interface DietData {
@@ -424,46 +424,13 @@ export function useDietStore(userId: string, onUnauthorized?: () => void): Local
     const plan = data.plan;
     if (!plan) return null;
 
-    const trimmedName = customData.name.trim();
-    if (!trimmedName) return null;
-
     const meal = plan.days
       .find((d) => d.dayOfWeek === dayOfWeek)
       ?.meals.find((m) => m.mealType === mealType);
     if (!meal) return null;
 
-    const inferred = inferCategoryAndDepartment(trimmedName);
-    const category = customData.category || inferred.category || "ALTRO";
-    const department = customData.department || inferred.department || "Banco Frigo";
-    const amount =
-      typeof customData.amount === "number" && customData.amount > 0
-        ? customData.amount
-        : inferred.defaultAmount || 100;
-    const unit = customData.unit?.trim() || inferred.defaultUnit || "g";
-
-    const suffix = `${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-    const optId = `custom-opt-${suffix}`;
-    const ingId = `custom-ing-${suffix}`;
-
-    const createdOption: Option = {
-      id: optId,
-      mealId: meal.id,
-      name: trimmedName,
-      orderIndex: meal.options.length,
-      isCustom: true,
-      type: "CUSTOM_SUBSTITUTION",
-      isCheatMeal: false,
-      ingredients: [
-        {
-          id: `oi-${optId}`,
-          ingredientId: ingId,
-          ingredient: { id: ingId, name: trimmedName, category, department },
-          amount,
-          unit,
-          notes: customData.notes,
-        },
-      ],
-    };
+    const createdOption = buildCustomOption(meal, customData);
+    if (!createdOption) return null;
 
     const key = `${dayOfWeek}_${mealType}`;
     update((prev) => {
@@ -489,7 +456,7 @@ export function useDietStore(userId: string, onUnauthorized?: () => void): Local
           [key]: {
             dayOfWeek,
             mealType,
-            selectedOptionId: optId,
+            selectedOptionId: createdOption.id,
             isFreeMeal: false,
             extraVegGrams: prev.selections[key]?.extraVegGrams ?? 0,
           },

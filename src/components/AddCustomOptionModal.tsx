@@ -1,15 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
-import { Sparkles, ShoppingBag, Plus, Check, Scale } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { Sparkles, ShoppingBag, Plus, Pencil, Check, Scale, X } from "lucide-react";
 import { Sheet, btn, field } from "@/components/ui/Sheet";
-import { CustomOptionInput, IngredientCategory } from "@/types/diet";
+import { CustomOptionInput } from "@/types/diet";
 import {
-  parseCustomFoodInput,
-  SUPERMARKET_DEPARTMENTS,
+  buildMealName,
   COMMON_UNITS,
-  SupermarketDepartment,
+  ParsedFoodItem,
+  parseFoodList,
+  renameFood,
+  SUPERMARKET_DEPARTMENTS,
 } from "@/lib/custom-food";
+import { formatQuantity } from "@/lib/shopping-list";
 
 interface AddCustomOptionModalProps {
   isOpen: boolean;
@@ -17,6 +20,11 @@ interface AddCustomOptionModalProps {
   mealName: string;
   dayLabel: string;
   onAdd: (data: CustomOptionInput) => void;
+}
+
+/** Cibo in elenco. `amount` è NaN mentre il campo quantità è vuoto. */
+interface FoodRow extends ParsedFoodItem {
+  key: number;
 }
 
 const PRESET_SUGGESTIONS = [
@@ -29,6 +37,11 @@ const PRESET_SUGGESTIONS = [
   "Yogurt greco 150g",
 ];
 
+const isComplete = (food: ParsedFoodItem) => food.name.trim() !== "" && food.amount > 0;
+
+const iconButton =
+  "w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-ink-2 hover:text-ink hover:bg-sunken transition-colors cursor-pointer";
+
 export function AddCustomOptionModal({
   isOpen,
   onClose,
@@ -36,63 +49,45 @@ export function AddCustomOptionModal({
   dayLabel,
   onAdd,
 }: AddCustomOptionModalProps) {
-  const [quickInput, setQuickInput] = useState("");
-  const [name, setName] = useState("");
-  const [amount, setAmount] = useState<number>(100);
-  const [unit, setUnit] = useState<string>("g");
-  const [department, setDepartment] = useState<string>("Banco Frigo");
-  const [category, setCategory] = useState<IngredientCategory>("ALTRO");
-  const [hasAutoParsed, setHasAutoParsed] = useState(false);
+  const [text, setText] = useState("");
+  const [foods, setFoods] = useState<FoodRow[]>([]);
+  const [editingKey, setEditingKey] = useState<number | null>(null);
+  const [customName, setCustomName] = useState("");
+  const nextKey = useRef(0);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const handleQuickInputChange = (text: string) => {
-    setQuickInput(text);
-    if (!text.trim()) {
-      setName("");
-      setHasAutoParsed(false);
-      return;
-    }
-
-    const parsed = parseCustomFoodInput(text);
-    setName(parsed.name);
-    setAmount(parsed.amount);
-    setUnit(parsed.unit);
-    setDepartment(parsed.department);
-    setCategory(parsed.category);
-    setHasAutoParsed(true);
+  const addFoods = (value: string) => {
+    const added = parseFoodList(value).map((food) => ({ ...food, key: nextKey.current++ }));
+    setFoods((prev) => [...prev, ...added]);
   };
 
-  const handleApplyPreset = (suggestion: string) => {
-    setQuickInput(suggestion);
-    const parsed = parseCustomFoodInput(suggestion);
-    setName(parsed.name);
-    setAmount(parsed.amount);
-    setUnit(parsed.unit);
-    setDepartment(parsed.department);
-    setCategory(parsed.category);
-    setHasAutoParsed(true);
+  const addTypedText = (value: string) => {
+    addFoods(value);
+    setText("");
+    inputRef.current?.focus();
   };
+
+  const updateFood = (updated: FoodRow) =>
+    setFoods((prev) => prev.map((food) => (food.key === updated.key ? updated : food)));
+
+  // Anche il testo non ancora confermato con "+" fa parte del pasto
+  const pending = parseFoodList(text);
+  const allFoods: ParsedFoodItem[] = [...foods, ...pending];
+  const canSave = allFoods.length > 0 && foods.every(isComplete);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const finalName = name.trim() || quickInput.trim();
-    if (!finalName) return;
-
-    // Se l'utente ha solo scritto nel quickInput senza ritoccare
-    const parsed = parseCustomFoodInput(finalName);
-    const resolvedName = name.trim() || parsed.name || finalName;
-    const resolvedAmount = amount > 0 ? amount : parsed.amount || 100;
-    const resolvedUnit = unit.trim() || parsed.unit || "g";
-    const resolvedDept = department || parsed.department || "Banco Frigo";
-    const resolvedCat = category || parsed.category || "ALTRO";
-
+    if (!canSave) return;
     onAdd({
-      name: resolvedName,
-      amount: resolvedAmount,
-      unit: resolvedUnit,
-      department: resolvedDept,
-      category: resolvedCat,
+      name: customName,
+      foods: allFoods.map(({ name, amount, unit, category, department }) => ({
+        name,
+        amount,
+        unit,
+        category,
+        department,
+      })),
     });
-
     onClose();
   };
 
@@ -108,119 +103,241 @@ export function AddCustomOptionModal({
           <button type="button" onClick={onClose} className={btn.ghost + " h-11"}>
             Annulla
           </button>
-          <button
-            type="submit"
-            form="custom-option-form"
-            disabled={!name.trim() && !quickInput.trim()}
-            className={btn.primary}
-          >
+          <button type="submit" form="custom-option-form" disabled={!canSave} className={btn.primary}>
             <Plus size={17} /> Aggiungi al pasto
           </button>
         </div>
       }
     >
-      <form id="custom-option-form" onSubmit={handleSubmit} className="space-y-5">
+      <div className="space-y-5">
         <p className="text-[14px] text-ink-2 leading-relaxed">
-          Non conta come pasto libero e i suoi ingredienti entrano nella lista della spesa.
+          Aggiungi uno o più cibi. Non conta come pasto libero e ogni cibo entra nella lista della spesa.
         </p>
 
-        <div className="space-y-2">
+        {/* Form separato: Invio aggiunge il cibo all'elenco senza salvare il pasto */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            addTypedText(text);
+          }}
+          className="space-y-2"
+        >
           <label htmlFor="custom-quick" className="text-[14px] font-semibold text-ink flex items-center gap-1.5">
-            <Sparkles size={15} className="text-citrus-ink" /> Scrivi l&apos;alimento con la quantità
+            <Sparkles size={15} className="text-citrus-ink" /> Scrivi un cibo con la quantità
           </label>
-          <input
-            id="custom-quick"
-            type="text"
-            value={quickInput}
-            onChange={(e) => handleQuickInputChange(e.target.value)}
-            placeholder="Es. Ricotta 150g, 2 uova"
-            autoFocus
-            className={field}
-          />
+          <div className="flex gap-2">
+            <input
+              ref={inputRef}
+              id="custom-quick"
+              type="text"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onPaste={(e) => {
+                // Un campo a riga singola unirebbe le righe incollate: le dividiamo in cibi
+                const pasted = e.clipboardData.getData("text");
+                if (!/\n/.test(pasted.trim())) return;
+                e.preventDefault();
+                addTypedText(`${text}\n${pasted}`);
+              }}
+              placeholder="Es. Riso 80g"
+              autoComplete="off"
+              autoFocus
+              className={field}
+            />
+            <button
+              type="submit"
+              disabled={pending.length === 0}
+              aria-label="Aggiungi il cibo all'elenco"
+              className={btn.secondary + " shrink-0 w-11 px-0!"}
+            >
+              <Plus size={18} />
+            </button>
+          </div>
           <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-5 px-5 md:mx-0 md:px-0 md:flex-wrap">
-            {PRESET_SUGGESTIONS.map((sugg) => (
+            {PRESET_SUGGESTIONS.map((suggestion) => (
               <button
-                key={sugg}
+                key={suggestion}
                 type="button"
-                onClick={() => handleApplyPreset(sugg)}
+                onClick={() => addFoods(suggestion)}
                 className="shrink-0 h-8 px-3 rounded-full text-[13px] font-medium bg-sunken text-ink hover:bg-line transition-colors cursor-pointer"
               >
-                {sugg}
+                {suggestion}
               </button>
             ))}
           </div>
-        </div>
+        </form>
 
-        <div className="rounded-[20px] border border-line p-4 space-y-3.5">
-          <h3 className="text-[13px] font-semibold text-ink-2 flex items-center gap-2">
-            Dettagli
-            {hasAutoParsed && (
-              <span className="inline-flex items-center gap-1 text-leaf-ink">
-                <Check size={13} strokeWidth={2.6} /> compilati in automatico
-              </span>
-            )}
-          </h3>
+        <form id="custom-option-form" onSubmit={handleSubmit} className="space-y-5">
+          {foods.length > 0 && (
+            <ul aria-label="Cibi del pasto" className="rounded-[20px] border border-line divide-y divide-line">
+              {foods.map((food) => {
+                const label = food.name.trim() || "cibo senza nome";
+                const isEditing = editingKey === food.key || !isComplete(food);
+                return (
+                  <li key={food.key} className="py-2 pl-4 pr-2">
+                    <div className="flex items-center gap-1">
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-medium text-ink truncate">{label}</span>
+                        <span className="block text-[13px] text-ink-2 truncate">
+                          {food.amount > 0 && (
+                            <span className="font-semibold text-citrus-ink tabular-nums">
+                              {formatQuantity(food.amount, food.unit)}
+                            </span>
+                          )}{" "}
+                          {food.department}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        aria-expanded={isEditing}
+                        aria-label={isEditing ? `Chiudi modifica di ${label}` : `Modifica ${label}`}
+                        disabled={!isComplete(food)}
+                        onClick={() => setEditingKey(isEditing ? null : food.key)}
+                        className={iconButton + " disabled:opacity-40 disabled:pointer-events-none"}
+                      >
+                        {isEditing ? <Check size={17} /> : <Pencil size={15} />}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Togli ${label}`}
+                        onClick={() => setFoods((prev) => prev.filter((f) => f.key !== food.key))}
+                        className={iconButton}
+                      >
+                        <X size={17} />
+                      </button>
+                    </div>
+                    {isEditing && (
+                      <FoodEditor
+                        food={food}
+                        onChange={(updated) => {
+                          // Resta aperto anche quando il campo svuotato torna valido
+                          setEditingKey(food.key);
+                          updateFood(updated);
+                        }}
+                        onDone={() => setEditingKey(null)}
+                      />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
 
-          <div className="space-y-1.5">
-            <label htmlFor="custom-name" className="text-[13px] font-medium text-ink-2">Nome</label>
-            <input
-              id="custom-name"
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Es. Primo sale"
-              className={field}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
+          {allFoods.length > 0 && (
             <div className="space-y-1.5">
-              <label htmlFor="custom-amount" className="text-[13px] font-medium text-ink-2 flex items-center gap-1">
-                <Scale size={13} /> Quantità
+              <label htmlFor="custom-name" className="text-[13px] font-medium text-ink-2">
+                Nome del pasto (facoltativo)
               </label>
               <input
-                id="custom-amount"
-                type="number"
-                inputMode="decimal"
-                min="0.1"
-                step="any"
-                value={amount}
-                onChange={(e) => setAmount(parseFloat(e.target.value) || 0)}
-                className={field + " tabular-nums"}
+                id="custom-name"
+                type="text"
+                value={customName}
+                onChange={(e) => setCustomName(e.target.value)}
+                placeholder={buildMealName(allFoods.map((food) => food.name))}
+                autoComplete="off"
+                className={field}
               />
             </div>
-            <div className="space-y-1.5">
-              <label htmlFor="custom-unit" className="text-[13px] font-medium text-ink-2">Unità</label>
-              <select id="custom-unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={field}>
-                {COMMON_UNITS.map((u) => (
-                  <option key={u.value} value={u.value}>
-                    {u.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="custom-dept" className="text-[13px] font-medium text-ink-2 flex items-center gap-1">
-              <ShoppingBag size={13} /> Reparto del supermercato
-            </label>
-            <select
-              id="custom-dept"
-              value={department}
-              onChange={(e) => setDepartment(e.target.value as SupermarketDepartment)}
-              className={field}
-            >
-              {SUPERMARKET_DEPARTMENTS.map((dept) => (
-                <option key={dept} value={dept}>
-                  {dept}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </form>
+          )}
+        </form>
+      </div>
     </Sheet>
+  );
+}
+
+function FoodEditor({
+  food,
+  onChange,
+  onDone,
+}: {
+  food: FoodRow;
+  onChange: (food: FoodRow) => void;
+  onDone: () => void;
+}) {
+  const id = `custom-food-${food.key}`;
+  // Unità scritte a mano ma fuori elenco (es. kg) restano selezionabili
+  const units = COMMON_UNITS.some((u) => u.value === food.unit)
+    ? COMMON_UNITS
+    : [{ value: food.unit, label: food.unit }, ...COMMON_UNITS];
+
+  return (
+    <div
+      className="space-y-3 pt-2 pb-2 pr-2"
+      onKeyDown={(e) => {
+        // Invio chiude la modifica invece di salvare tutto il pasto
+        if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+          e.preventDefault();
+          if (isComplete(food)) onDone();
+        }
+      }}
+    >
+      <div className="space-y-1.5">
+        <label htmlFor={`${id}-name`} className="text-[13px] font-medium text-ink-2">Nome</label>
+        <input
+          id={`${id}-name`}
+          type="text"
+          value={food.name}
+          onChange={(e) => onChange(renameFood(food, e.target.value))}
+          className={field}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <label htmlFor={`${id}-amount`} className="text-[13px] font-medium text-ink-2 flex items-center gap-1">
+            <Scale size={13} /> Quantità
+          </label>
+          <input
+            id={`${id}-amount`}
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="any"
+            value={Number.isNaN(food.amount) ? "" : food.amount}
+            onChange={(e) => onChange({ ...food, amount: e.target.valueAsNumber })}
+            className={field + " tabular-nums"}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor={`${id}-unit`} className="text-[13px] font-medium text-ink-2">Unità</label>
+          <select
+            id={`${id}-unit`}
+            value={food.unit}
+            onChange={(e) => onChange({ ...food, unit: e.target.value })}
+            className={field}
+          >
+            {units.map((u) => (
+              <option key={u.value} value={u.value}>
+                {u.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <label htmlFor={`${id}-dept`} className="text-[13px] font-medium text-ink-2 flex items-center gap-1">
+          <ShoppingBag size={13} /> Reparto del supermercato
+        </label>
+        <select
+          id={`${id}-dept`}
+          value={food.department}
+          onChange={(e) => onChange({ ...food, department: e.target.value })}
+          className={field}
+        >
+          {SUPERMARKET_DEPARTMENTS.map((dept) => (
+            <option key={dept} value={dept}>
+              {dept}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {!isComplete(food) && (
+        <p role="alert" className="text-[13px] text-tomato">
+          Scrivi il nome e una quantità maggiore di zero.
+        </p>
+      )}
+    </div>
   );
 }
