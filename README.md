@@ -22,7 +22,8 @@ Web app in italiano, installabile come PWA, che trasforma il piano alimentare de
 
 **Pasti**
 - Scelta tra le alternative previste dal piano.
-- Aggiunta di alternative personalizzate con uno o più cibi, incluse nel calcolo della spesa.
+- Aggiunta di alternative personalizzate con uno o più cibi, scritti uno alla volta o insieme (per esempio `Pollo 150g, riso 80g`).
+- Quantità, unità e reparto di ogni cibo vengono compilati in automatico e si possono correggere prima di salvare. Ogni cibo entra nella lista della spesa e nelle regole settimanali.
 - Pasto libero: il pasto viene escluso dalla lista.
 
 **Lista della spesa**
