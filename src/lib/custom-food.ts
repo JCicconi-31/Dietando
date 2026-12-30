@@ -1,4 +1,4 @@
-import { IngredientCategory } from "@/types/diet";
+import { CustomOptionInput, IngredientCategory, Meal, Option } from "@/types/diet";
 
 export interface ParsedFoodItem {
   name: string;
@@ -462,5 +462,80 @@ export function parseCustomFoodInput(input: string): ParsedFoodItem {
     unit: inferred.defaultUnit,
     category: inferred.category,
     department: inferred.department,
+  };
+}
+
+/** Una quantità da sola, es. "150 g": appartiene al cibo scritto prima della virgola. */
+const QUANTITY_ONLY =
+  /^\d+(?:[.,]\d+)?\s*(?:g|gr|grammi|ml|millilitri|kg|l|litri|pz|pezzi|fette|cucchiai|porzioni|porzione)?$/i;
+
+/**
+ * Divide un testo con uno o più cibi e interpreta ciascuno.
+ * Separatori: virgola (non nei decimali, es. "1,5 kg"), punto e virgola, a capo, " + ".
+ */
+export function parseFoodList(text: string): ParsedFoodItem[] {
+  const chunks: string[] = [];
+  for (const part of text.split(/[;\n]|\s\+\s|(?<!\d),|,(?!\d)/)) {
+    const chunk = part.trim();
+    if (!chunk) continue;
+    if (chunks.length > 0 && QUANTITY_ONLY.test(chunk)) chunks[chunks.length - 1] += ` ${chunk}`;
+    else chunks.push(chunk);
+  }
+  return chunks.map(parseCustomFoodInput).filter((food) => food.name);
+}
+
+/** Nome del pasto ricavato dai cibi, es. "Petto di pollo, riso e zucchine". */
+export function buildMealName(foodNames: string[]): string {
+  const names = foodNames.map((name, i) => (i === 0 ? name : name.charAt(0).toLowerCase() + name.slice(1)));
+  if (names.length < 2) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+}
+
+/** Rinomina un cibo aggiornando categoria e reparto, salvo un reparto già scelto a mano. */
+export function renameFood<T extends ParsedFoodItem>(food: T, name: string): T {
+  const before = inferCategoryAndDepartment(food.name);
+  const after = inferCategoryAndDepartment(name);
+  return {
+    ...food,
+    name,
+    category: after.category,
+    department: food.department === before.department ? after.department : food.department,
+  };
+}
+
+/** Crea l'alternativa personalizzata di un pasto, con un ingrediente per ogni cibo. */
+export function buildCustomOption(meal: Meal, data: CustomOptionInput): Option | null {
+  const foods = data.foods
+    .map((food) => ({ ...food, name: food.name.trim() }))
+    .filter((food) => food.name);
+  if (foods.length === 0) return null;
+
+  const suffix = `${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+  const optId = `custom-opt-${suffix}`;
+
+  return {
+    id: optId,
+    mealId: meal.id,
+    name: data.name?.trim() || buildMealName(foods.map((food) => food.name)),
+    orderIndex: meal.options.length,
+    isCustom: true,
+    type: "CUSTOM_SUBSTITUTION",
+    isCheatMeal: false,
+    ingredients: foods.map((food, i) => {
+      const inferred = inferCategoryAndDepartment(food.name);
+      const ingId = `custom-ing-${suffix}-${i}`;
+      return {
+        id: `oi-${optId}-${i}`,
+        ingredientId: ingId,
+        ingredient: {
+          id: ingId,
+          name: food.name,
+          category: food.category || inferred.category,
+          department: food.department || inferred.department,
+        },
+        amount: food.amount && food.amount > 0 ? food.amount : inferred.defaultAmount,
+        unit: food.unit?.trim() || inferred.defaultUnit,
+      };
+    }),
   };
 }

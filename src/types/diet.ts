@@ -66,13 +66,19 @@ export interface Option {
   ingredients: OptionIngredient[];
 }
 
-export interface CustomOptionInput {
+export interface CustomFoodInput {
   name: string;
   amount?: number;
   unit?: string;
   category?: IngredientCategory;
   department?: string;
-  notes?: string;
+}
+
+/** Alternativa scritta dall'utente: uno o più cibi separati. */
+export interface CustomOptionInput {
+  /** Nome del pasto; se vuoto viene creato dai cibi. */
+  name?: string;
+  foods: CustomFoodInput[];
 }
 
 export interface Meal {

@@ -22,7 +22,7 @@ Web app in italiano, installabile come PWA, che trasforma il piano alimentare de
 
 **Pasti**
 - Scelta tra le alternative previste dal piano.
-- Aggiunta di alternative personalizzate, incluse nel calcolo della spesa.
+- Aggiunta di alternative personalizzate con uno o più cibi, incluse nel calcolo della spesa.
 - Pasto libero: il pasto viene escluso dalla lista.
 
 **Lista della spesa**
