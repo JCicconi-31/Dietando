@@ -237,7 +237,7 @@ export function DietApp({
     return (
       <div className="flex items-center gap-2">
         {meals.length > 1 ? (
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0 -mx-4 px-4 md:mx-0 md:px-0">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0 -ml-4 pl-4 md:ml-0 md:pl-0">
             <button type="button" onClick={() => setFilter("ALL")} className={chip(filter === "ALL")}>
               Tutti
             </button>

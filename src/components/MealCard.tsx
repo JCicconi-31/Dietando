@@ -143,7 +143,7 @@ export function MealCard({
                     {isPast && <span className="text-[12px] text-ink-3">passato</span>}
                   </span>
                   <span
-                    className={`block text-[13.5px] leading-snug truncate ${
+                    className={`block text-[13.5px] leading-snug wrap-anywhere ${
                       isFreeMeal ? "text-citrus-ink font-medium" : muted
                     }`}
                   >
@@ -197,7 +197,7 @@ export function MealCard({
             aria-hidden
             className="block w-full text-left px-5 md:px-7 pt-3 pb-1 cursor-pointer"
           >
-            <span className="block font-display font-bold text-[30px] md:text-[42px] leading-[1.02] text-balance">
+            <span className="block font-display font-bold text-[30px] md:text-[42px] leading-[1.02] text-balance wrap-anywhere">
               {isFreeMeal ? "Pasto libero" : summary}
             </span>
           </button>
@@ -227,13 +227,13 @@ export function MealCard({
                     <div
                       role="radiogroup"
                       aria-label={`Alternative per ${meal.name}`}
-                      className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-5 px-5 md:-mx-1 md:px-1 md:flex-wrap pb-3"
+                      className="flex flex-wrap gap-1.5 pb-3"
                     >
                       {meal.options.map((opt) => {
                         const isSelected = opt.id === activeOption?.id;
                         const isCustom = Boolean(opt.isCustom);
                         const base =
-                          "shrink-0 max-w-[15rem] h-9 rounded-full text-[13.5px] flex items-center gap-1.5 transition-colors duration-200 cursor-pointer active:scale-[0.97]";
+                          "max-w-full min-h-9 rounded-[18px] text-[13.5px] text-left leading-snug flex items-center gap-1.5 transition-colors duration-200 cursor-pointer active:scale-[0.97]";
                         const tone = isHero
                           ? isSelected
                             ? "bg-on-leaf text-hero font-semibold"
@@ -249,14 +249,14 @@ export function MealCard({
                               aria-checked={isSelected}
                               onClick={() => onSelectOption(opt.id)}
                               title={opt.name}
-                              className="flex items-center gap-1.5 min-w-0 h-full cursor-pointer"
+                              className="flex items-center gap-1.5 min-w-0 min-h-9 py-1.5 text-left cursor-pointer"
                             >
                               {isSelected ? (
                                 <Check size={14} strokeWidth={2.6} className="shrink-0" />
                               ) : isCustom ? (
                                 <Sparkles size={13} className="shrink-0 opacity-70" />
                               ) : null}
-                              <span className="truncate">{opt.name}</span>
+                              <span className="min-w-0 wrap-anywhere">{opt.name}</span>
                             </button>
                             {isCustom && onRemoveCustomOption && (
                               <button
@@ -267,7 +267,7 @@ export function MealCard({
                                   }
                                 }}
                                 aria-label={`Elimina alternativa ${opt.name}`}
-                                className="w-7 h-7 rounded-full flex items-center justify-center opacity-60 hover:opacity-100 hover:bg-black/10 cursor-pointer"
+                                className="shrink-0 self-center w-7 h-7 rounded-full flex items-center justify-center opacity-60 hover:opacity-100 hover:bg-black/10 cursor-pointer"
                               >
                                 <X size={14} />
                               </button>
@@ -280,8 +280,8 @@ export function MealCard({
 
                   {/* Nome dell'opzione scelta (nelle card normali; il prossimo pasto lo mostra in grande) */}
                   {activeOption && !isHero && (
-                    <h4 className="text-[15px] font-semibold text-ink mb-1 flex items-center gap-2">
-                      <span>{activeOption.name}</span>
+                    <h4 className="text-[15px] font-semibold text-ink mb-1 flex items-center gap-2 flex-wrap">
+                      <span className="min-w-0 wrap-anywhere">{activeOption.name}</span>
                       {activeOption.isCustom && (
                         <span className="text-[12px] font-medium text-citrus-ink">tua alternativa</span>
                       )}
@@ -290,7 +290,7 @@ export function MealCard({
 
                   {/* Ingredienti con grammature */}
                   {activeOption && (
-                    <ul className={`grid md:grid-cols-2 md:gap-x-8 ${isHero ? "text-[15px]" : "text-[14.5px]"}`}>
+                    <ul className={`grid grid-cols-1 md:grid-cols-2 md:gap-x-8 ${isHero ? "text-[15px]" : "text-[14.5px]"}`}>
                       {activeOption.ingredients.map((optIng) => (
                         <li
                           key={optIng.id}
@@ -298,7 +298,7 @@ export function MealCard({
                             isHero ? "border-white/15" : "border-line"
                           }`}
                         >
-                          <span className="min-w-0 flex-1 truncate">{optIng.ingredient.name}</span>
+                          <span className="min-w-0 flex-1 wrap-anywhere">{optIng.ingredient.name}</span>
                           <span
                             className={`shrink-0 font-semibold tabular-nums ${
                               isHero ? "text-citrus" : "text-citrus-ink"
@@ -315,7 +315,7 @@ export function MealCard({
                             isHero ? "border-white/15" : "border-line"
                           }`}
                         >
-                          <span className="min-w-0 flex-1 truncate flex items-center gap-1.5">
+                          <span className="min-w-0 flex-1 flex items-center gap-1.5">
                             <Leaf size={14} className={isHero ? "text-on-leaf/70" : "text-leaf-ink"} />
                             Verdure di stagione
                           </span>

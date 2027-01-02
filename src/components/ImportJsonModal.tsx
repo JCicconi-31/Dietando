@@ -143,7 +143,7 @@ export function ImportJsonModal({ isOpen, onClose, onPlanImported }: ImportJsonM
           >
             <Upload size={20} className="text-leaf-ink shrink-0" />
             <span className="min-w-0">
-              <span className="block text-[15px] font-semibold text-ink truncate">
+              <span className="block text-[15px] font-semibold text-ink wrap-anywhere">
                 {fileName ?? "Scegli un file .json"}
               </span>
               <span className="block text-[13px] text-ink-3">oppure incolla il testo qui sotto</span>
