@@ -455,7 +455,7 @@ export function ShoppingListView({
                                 )}
                               </span>
                               <span
-                                className={`flex-1 min-w-0 text-[15.5px] leading-snug transition-colors duration-200 ${
+                                className={`flex-1 min-w-0 wrap-anywhere text-[15.5px] leading-snug transition-colors duration-200 ${
                                   item.isPurchased ? "text-ink-3 line-through decoration-ink-3/60" : "text-ink"
                                 }`}
                               >

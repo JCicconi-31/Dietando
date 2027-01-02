@@ -177,8 +177,8 @@ export function AddCustomOptionModal({
                   <li key={food.key} className="py-2 pl-4 pr-2">
                     <div className="flex items-center gap-1">
                       <div className="min-w-0 flex-1">
-                        <span className="block text-[15px] font-medium text-ink truncate">{label}</span>
-                        <span className="block text-[13px] text-ink-2 truncate">
+                        <span className="block text-[15px] font-medium text-ink wrap-anywhere">{label}</span>
+                        <span className="block text-[13px] text-ink-2 wrap-anywhere">
                           {food.amount > 0 && (
                             <span className="font-semibold text-citrus-ink tabular-nums">
                               {formatQuantity(food.amount, food.unit)}
